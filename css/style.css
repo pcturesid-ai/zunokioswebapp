@@ -143,14 +143,20 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 @media (min-width:821px){.lay-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
 
 /* Halaman layanan */
-#v-layanan .btn.ghost{justify-self:start}
-.lhead{display:flex;gap:14px;align-items:center}
-.lhead img{width:64px;height:64px;object-fit:contain;background:var(--field);border-radius:16px;padding:6px;flex:none}
-.lhead[hidden],.lhead img[hidden]{display:none}
-.lhead-t{margin:0;font:800 22px var(--sans)}
-.lhead small{color:var(--muted)}
-.lnomor{display:grid;gap:6px}
-.lnomor span{font-size:13px;color:var(--muted);font-weight:600}
+/* Header biru halaman layanan, meniru kartu Beranda: tombol kembali, nama, ikon, lalu kartu putih yang menumpang */
+.lhero{color:#fff;position:relative}
+.lhero-bg{background:var(--hero);border-radius:20px;padding:20px 20px 72px}
+.lhero-top{display:flex;align-items:center;gap:12px}
+.lback{width:44px;height:44px;border:0;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font:700 26px/1 var(--sans);cursor:pointer;flex:none;display:grid;place-items:center;padding:0 0 3px}
+.lback:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.lhero-text{flex:1;min-width:0}
+.lhero-kicker{margin:0;font-size:13px;opacity:.9}
+.lhead-t{margin:2px 0 0;font:800 20px/1.2 var(--sans);overflow-wrap:anywhere}
+.lhead-ico{width:60px;height:60px;border-radius:18px;background:#fff;padding:6px;object-fit:contain;flex:none}
+.lhero-sub{margin:14px 0 0;font-size:14px;opacity:.9}
+.lnomor{margin-top:-56px;position:relative;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.lnomor-f{display:grid;gap:6px}
+.lnomor-f span{font-size:13px;color:var(--muted);font-weight:600}
 .prod-btn{width:100%;text-align:left;font:inherit;color:inherit}
 .prod-btn .prod-txt{flex:1}
 .akun-email{margin:0;font-weight:700;overflow-wrap:anywhere}
@@ -268,7 +274,9 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 }
 /* Di layar Ringkasan, header biru sudah memuat identitas, jadi logo di atasnya disembunyikan di HP. */
 @media (max-width:820px){
-  .app:has(#v-ringkasan:not([hidden])) .m-logo{display:none}
+  .app:has(#v-ringkasan:not([hidden])) .m-logo,.app:has(#v-layanan:not([hidden])) .m-logo{display:none}
+  .lhero{margin:-28px calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0}
+  .lhero-bg{border-radius:0 0 28px 28px;padding:calc(env(safe-area-inset-top,0px) + 22px) max(16px,env(safe-area-inset-left,0px)) 72px}
   /* Di HP, kartu di bawah header mengulang angka yang sudah ada di header: disembunyikan. */
   .app:has(#v-ringkasan:not([hidden])) #cards{display:none}
 }

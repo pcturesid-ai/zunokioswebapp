@@ -174,13 +174,21 @@
 
       <section id="v-layanan" class="view" hidden>
         <div class="wrap">
-          <button class="btn ghost" type="button" data-goto="ringkasan">‹ Kembali</button>
-          <div class="lhead">
-            <img id="lhead-ico" src="" alt="">
-            <div><p class="lhead-t" id="lhead-nama"></p><small>Pilih produk untuk dicatat sebagai penjualan.</small></div>
+          <div class="lhero">
+            <div class="lhero-bg">
+              <div class="lhero-top">
+                <button class="lback" type="button" data-goto="ringkasan" aria-label="Kembali">‹</button>
+                <div class="lhero-text">
+                  <p class="lhero-kicker">Layanan</p>
+                  <h1 class="lhead-t" id="lhead-nama"></h1>
+                </div>
+                <img id="lhead-ico" class="lhead-ico" src="" alt="">
+              </div>
+              <p class="lhero-sub">Pilih produk untuk dicatat sebagai penjualan.</p>
+            </div>
           </div>
-          <div class="panel">
-            <label class="lnomor"><span>Nomor tujuan (opsional)</span><input id="lnomor" type="tel" inputmode="tel" maxlength="30" placeholder="mis. 0812xxxx"></label>
+          <div class="panel lnomor">
+            <label class="lnomor-f"><span>Nomor tujuan (opsional)</span><input id="lnomor" type="tel" inputmode="tel" maxlength="30" placeholder="mis. 0812xxxx"></label>
           </div>
           <div class="panel">
             <div class="panel-head"><h2>Produk</h2></div>

@@ -231,6 +231,8 @@ const Controller = (() => {
       if (p) View.fillProdukForm(p);
       return;
     }
+    const chip = e.target.closest('[data-chip]');
+    if (chip) { View.setKFilter({ chip: chip.dataset.chip }); return; }
     const tg = e.target.closest('[data-toggle]');
     if (tg) { onToggleProduk(Number(tg.dataset.toggle)); return; }
     if (e.target.closest('#pbatal')) { View.resetProdukForm(); return; }
@@ -264,7 +266,13 @@ const Controller = (() => {
     form.addEventListener('change', e => {
       if (e.target.name === 'jenis') View.syncJenis();
       if (e.target.name === 'kategori' && form.jenis.value === 'penjualan') View.fillFromProduk(e.target.value);
+      if (e.target.id === 'ksort') View.setKFilter({ sort: e.target.value });
     });
+    form.addEventListener('input', e => {
+      if (e.target.id === 'ksearch') View.setKFilter({ q: e.target.value });
+    });
+    document.getElementById('pksearch').addEventListener('input', e => View.setPFilter({ q: e.target.value }));
+    document.getElementById('pksort').addEventListener('change', e => View.setPFilter({ sort: e.target.value }));
     form.addEventListener('submit', onSubmit);
     document.getElementById('pform').addEventListener('submit', onSaveProduk);
     document.getElementById('q').addEventListener('input', () => View.renderList());

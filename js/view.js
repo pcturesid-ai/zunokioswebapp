@@ -14,6 +14,18 @@ const View = (() => {
   const $ = id => document.getElementById(id);
   const form = () => $('form');
 
+  // Keadaan daftar produk: pilihan jenis, kata cari, urutan, dan produk yang sedang dipilih.
+  let kSel = null;
+  const kFilter = { chip: '', q: '', sort: 'murah' };
+  const pFilter = { q: '', sort: 'nama' };
+  const sortProduk = (list, sort) => {
+    const arr = [...list];
+    if (sort === 'mahal') arr.sort((a, b) => b.harga_jual - a.harga_jual);
+    else if (sort === 'nama') arr.sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    else arr.sort((a, b) => a.harga_jual - b.harga_jual);
+    return arr;
+  };
+
   function iconHtml(kategori) {
     const f = ICON[kategori];
     return f ? `<img class="ico" src="assets/icons/${f}.png" alt="">` : '<span class="ico-empty" aria-hidden="true"></span>';
@@ -210,11 +222,12 @@ const View = (() => {
         kat.className = '';
         kat.innerHTML = '<p class="empty">Belum ada produk. <button class="btn ghost" type="button" data-goto="produk">Tambah produk</button></p>';
       } else {
-        kat.className = 'svc-grid';
-        kat.innerHTML = list.map((p, i) =>
-          `<label class="svc"><input type="radio" name="kategori" value="${p.id}"${i === 0 ? ' checked' : ''}><span class="svc-box">${imgHtml(p.kategori)}<span>${esc(p.nama)}</span><small>${fmt(p.harga_jual)}</small></span></label>`
-        ).join('');
-        fillFromProduk(list[0].id);
+        kat.className = 'kat-wrap';
+        kat.innerHTML = `<div class="kchips" id="kchips"></div>
+          <div class="kbar"><input type="search" id="ksearch" placeholder="Cari produk" aria-label="Cari produk"><select id="ksort" aria-label="Urutkan"><option value="murah">Termurah</option><option value="mahal">Termahal</option><option value="nama">Nama</option></select></div>
+          <div id="kheader"></div><div id="klist" class="prod-list"></div>`;
+        kSel = null;
+        renderKList();
       }
     } else {
       kat.className = '';
@@ -228,8 +241,45 @@ const View = (() => {
   function fillFromProduk(id) {
     const p = Model.allProduk().find(x => String(x.id) === String(id));
     if (!p) return;
+    kSel = String(p.id);
     form().harga.value = p.harga_jual;
     form().modal.value = p.modal;
+  }
+
+  // Daftar produk di Transaksi: pilihan jenis, kata cari, dan urutan.
+  function renderKList() {
+    const all = Model.produkAktif();
+    const jenis = [...new Set(all.map(p => p.kategori))];
+    if (kFilter.chip && !jenis.includes(kFilter.chip)) kFilter.chip = '';
+    $('kchips').innerHTML = ['', ...jenis].map(j =>
+      `<button type="button" class="chip${kFilter.chip === j ? ' is-on' : ''}" data-chip="${esc(j)}">${j ? esc(j) : 'Semua'}</button>`
+    ).join('');
+    const q = kFilter.q.trim().toLowerCase();
+    const list = sortProduk(
+      all.filter(p => (!kFilter.chip || p.kategori === kFilter.chip) && (!q || (p.nama + ' ' + p.kategori).toLowerCase().includes(q))),
+      kFilter.sort
+    );
+    $('kheader').innerHTML = kFilter.chip
+      ? `<div class="kheader">${imgHtml(kFilter.chip)}<div><strong>${esc(kFilter.chip)}</strong><small>Pilih nominal di bawah</small></div></div>`
+      : '';
+    const klist = $('klist');
+    klist.innerHTML = list.length
+      ? list.map(p => `<label class="prod"><input type="radio" name="kategori" value="${p.id}"${String(p.id) === kSel ? ' checked' : ''}><span class="prod-main">${imgHtml(p.kategori)}<span class="prod-txt"><span class="prod-n">${esc(p.nama)}</span><small>${esc(p.kategori)}</small></span></span><span class="prod-p">${fmt(p.harga_jual)}</span></label>`).join('')
+      : '<p class="empty">Tidak ada produk yang cocok.</p>';
+    // Kalau belum ada yang dipilih di daftar ini, pilih yang pertama dan isi harganya.
+    let sel = klist.querySelector('input:checked');
+    if (!sel && list.length) { klist.querySelector('input').checked = true; sel = klist.querySelector('input:checked'); }
+    if (sel && sel.value !== kSel) fillFromProduk(sel.value);
+  }
+
+  function setKFilter(patch) {
+    Object.assign(kFilter, patch);
+    renderKList();
+  }
+
+  function setPFilter(patch) {
+    Object.assign(pFilter, patch);
+    renderProdukList();
   }
 
   // ---- Halaman Produk ----
@@ -245,7 +295,11 @@ const View = (() => {
   }
 
   function renderProdukList() {
-    const list = Model.allProduk();
+    const q = pFilter.q.trim().toLowerCase();
+    const list = sortProduk(
+      Model.allProduk().filter(p => !q || (p.nama + ' ' + p.kategori).toLowerCase().includes(q)),
+      pFilter.sort
+    );
     $('plist').innerHTML = list.length
       ? `<ul class="rows">${list.map(p => `<li class="row">
           ${iconHtml(p.kategori)}
@@ -256,7 +310,9 @@ const View = (() => {
           <button class="btn ghost" type="button" data-edit="${p.id}">Ubah</button>
           <button class="btn ghost" type="button" data-toggle="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
         </li>`).join('')}</ul>`
-      : '<p class="empty">Belum ada produk. Isi form di atas untuk menambah produk pertama.</p>';
+      : Model.allProduk().length
+        ? '<p class="empty">Tidak ada produk yang cocok.</p>'
+        : '<p class="empty">Belum ada produk. Isi form di atas untuk menambah produk pertama.</p>';
   }
 
   function fillProdukForm(p) {
@@ -343,7 +399,7 @@ const View = (() => {
   return {
     fmt, esc,
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
-    syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk,
+    syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk, setKFilter, setPFilter,
     renderProdukList, fillProdukForm, resetProdukForm, setProdukError,
     showError, clearError, toast,
     showLogin, showApp, setLoginError

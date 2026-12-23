@@ -1,0 +1,219 @@
+/*
+ * VIEW: menyusun dan menampilkan HTML dari data Model.
+ * Tidak mengubah data sendiri. Perubahan data dilakukan lewat Controller.
+ */
+const View = (() => {
+  const { today, iso, addDays, pad, ICON, LAYANAN, KAT_PENGELUARAN, sortFn } = Model;
+
+  const rp = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+  const fmt = n => rp.format(n || 0);
+  const short = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(Math.round(n));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fdate = t => new Date(t + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  const $ = id => document.getElementById(id);
+  const form = () => $('form');
+
+  function iconHtml(kategori) {
+    const f = ICON[kategori];
+    return f ? `<img class="ico" src="assets/icons/${f}.png" alt="">` : '<span class="ico-empty" aria-hidden="true"></span>';
+  }
+
+  function rowHtml(t) {
+    const pj = t.jenis === 'penjualan';
+    return `<li class="row">
+      ${iconHtml(t.kategori)}
+      <div class="row-main">
+        <p class="row-t">${esc(t.kategori)}${t.ket ? ' · ' + esc(t.ket) : ''}${t.contoh ? '<span class="tag">contoh</span>' : ''}</p>
+        <p class="row-s">${fdate(t.tgl)}${pj ? ' · laba ' + fmt(t.harga - t.modal) : ''}</p>
+      </div>
+      <p class="row-n ${pj ? 'pos' : 'neg'}">${pj ? '+' : '−'}${fmt(t.harga)}</p>
+      <button class="icon-btn" data-del="${t.id}" aria-label="Hapus transaksi ${esc(t.kategori)}">✕</button>
+    </li>`;
+  }
+
+  function renderBanner() {
+    const adaContoh = Model.hasSample();
+    $('banner').hidden = !adaContoh;
+    $('reset').hidden = !adaContoh;
+  }
+
+  function renderCards() {
+    const t0 = iso(today), m = t0.slice(0, 7);
+    const dHari = Model.forDay(t0);
+    const dBulan = Model.forMonth(m);
+    const a = Model.sumFor(dHari), b = Model.sumFor(dBulan);
+    const cards = [
+      ['Omzet hari ini', fmt(a.omzet), `${dHari.filter(t => t.jenis === 'penjualan').length} transaksi penjualan`, ''],
+      ['Laba hari ini', fmt(a.laba), 'Harga jual dikurangi modal', a.laba < 0 ? 'bad' : 'good'],
+      ['Pengeluaran bulan ini', fmt(b.keluar), 'Stok, sewa, listrik, dan lainnya', ''],
+      ['Laba bersih bulan ini', fmt(b.bersih), 'Laba penjualan dikurangi pengeluaran', b.bersih < 0 ? 'bad' : 'good']
+    ];
+    $('cards').innerHTML = cards.map(([l, v, s, c]) =>
+      `<article class="card ${c}"><p class="k">${l}</p><p class="v">${v}</p><p class="s">${s}</p></article>`
+    ).join('');
+  }
+
+  function renderChart() {
+    const svg = $('chart');
+    const W = 520, H = 240, L = 74, R = 10, T = 10, B = 30;
+    const vals = [...Array(7)].map((_, i) => {
+      const d = addDays(today, i - 6);
+      const s = Model.sumFor(Model.forDay(iso(d)));
+      return { o: s.omzet, l: s.laba, lab: d.toLocaleDateString('id-ID', { weekday: 'short' }) };
+    });
+    const max = Math.max(1, ...vals.map(v => v.o));
+    const y = v => T + (H - T - B) * (1 - v / max);
+    let g = '';
+    for (let k = 0; k <= 4; k++) {
+      const v = max * k / 4, yy = y(v);
+      g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" class="grid"/><text x="${L - 8}" y="${yy + 5}" text-anchor="end" class="ax">${short(v)}</text>`;
+    }
+    const gw = (W - L - R) / 7, bw = Math.min(20, gw * 0.32);
+    vals.forEach((v, i) => {
+      const cx = L + gw * i + gw / 2;
+      const ho = (H - B) - y(v.o);
+      const hl = Math.max(0, (H - B) - y(Math.max(0, v.l)));
+      g += `<rect x="${cx - bw - 2}" y="${y(v.o)}" width="${bw}" height="${ho}" rx="4" class="bar-o"><title>Omzet ${fmt(v.o)}</title></rect>`;
+      g += `<rect x="${cx + 2}" y="${(H - B) - hl}" width="${bw}" height="${hl}" rx="4" class="bar-l"><title>Laba ${fmt(v.l)}</title></rect>`;
+      g += `<text x="${cx}" y="${H - 8}" text-anchor="middle" class="ax">${v.lab}</text>`;
+    });
+    svg.innerHTML = g;
+  }
+
+  function renderRecent() {
+    const recent = Model.recent(6);
+    $('recent').innerHTML = recent.length
+      ? `<ul class="rows">${recent.map(rowHtml).join('')}</ul>`
+      : '<p class="empty">Belum ada transaksi. Tambah transaksi pertama di menu Transaksi.</p>';
+  }
+
+  // Membaca nilai filter dari layar lalu menampilkan daftar yang cocok.
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const j = $('fj').value;
+    const d = $('fd').value;
+    const list = Model.all()
+      .filter(t => (!j || t.jenis === j) && (!d || t.tgl === d) && (!q || (t.kategori + ' ' + t.ket).toLowerCase().includes(q)))
+      .sort(sortFn);
+    const el = $('list');
+    if (!list.length) {
+      el.innerHTML = '<p class="empty">Tidak ada transaksi yang cocok.</p>';
+    } else {
+      el.innerHTML = `<ul class="rows">${list.slice(0, 200).map(rowHtml).join('')}</ul>` +
+        (list.length > 200 ? `<p class="muted">Menampilkan 200 dari ${list.length} transaksi. Pakai filter untuk mempersempit.</p>` : '');
+    }
+    const s = Model.sumFor(list);
+    $('sumbar').innerHTML =
+      `<span>${list.length} transaksi</span><span>Omzet ${fmt(s.omzet)}</span><span>Laba ${fmt(s.laba)}</span><span>Pengeluaran ${fmt(s.keluar)}</span>`;
+  }
+
+  function renderCal() {
+    const { calRef, calSel } = Model.ui;
+    const y = calRef.getFullYear(), m = calRef.getMonth();
+    $('cal-title').textContent = calRef.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const first = (new Date(y, m, 1).getDay() + 6) % 7;
+    const n = new Date(y, m + 1, 0).getDate();
+    const names = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    let h = names.map(x => `<div class="dow">${x}</div>`).join('');
+    for (let i = 0; i < first; i++) h += '<div class="cell empty" aria-hidden="true"></div>';
+    for (let d = 1; d <= n; d++) {
+      const key = `${y}-${pad(m + 1)}-${pad(d)}`;
+      const list = Model.forDay(key);
+      const s = Model.sumFor(list);
+      const cls = ['cell', key === iso(today) ? 'is-today' : '', key === calSel ? 'is-sel' : ''].join(' ');
+      h += `<button class="${cls}" data-day="${key}" aria-label="${d}, ${list.length} transaksi">
+        <span class="dn">${d}</span>${list.length ? `<span class="dm">${s.omzet ? short(s.omzet) : list.length + ' catatan'}</span>` : ''}
+      </button>`;
+    }
+    $('cal').innerHTML = h;
+    renderCalDetail();
+  }
+
+  function renderCalDetail() {
+    const calSel = Model.ui.calSel;
+    const list = Model.forDay(calSel);
+    const s = Model.sumFor(list);
+    const lbl = new Date(calSel + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    $('cal-detail').innerHTML =
+      `<div class="panel-head"><div><h2>${lbl}</h2><p class="muted">Omzet ${fmt(s.omzet)} · Laba ${fmt(s.laba)} · Pengeluaran ${fmt(s.keluar)}</p></div><button class="btn ghost" id="catat">Catat di tanggal ini</button></div>` +
+      (list.length ? `<ul class="rows">${list.map(rowHtml).join('')}</ul>` : '<p class="empty">Belum ada transaksi di tanggal ini.</p>');
+  }
+
+  function renderAll() {
+    renderBanner();
+    renderCards();
+    renderChart();
+    renderRecent();
+    renderList();
+    renderCal();
+  }
+
+  function showView(name) {
+    document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== 'v-' + name; });
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      const on = b.dataset.view === name;
+      b.classList.toggle('is-on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    renderAll();
+  }
+
+  // Form: kategori penjualan memakai kotak ikon, pengeluaran memakai daftar biasa.
+  function syncJenis() {
+    const j = form().jenis.value;
+    const pj = j === 'penjualan';
+    const kat = $('kat');
+    kat.className = pj ? 'svc-grid' : '';
+    kat.innerHTML = pj
+      ? LAYANAN.map(([nama, f], i) =>
+          `<label class="svc"><input type="radio" name="kategori" value="${esc(nama)}"${i === 0 ? ' checked' : ''}><span class="svc-box"><img src="assets/icons/${f}.png" alt=""><span>${esc(nama)}</span></span></label>`
+        ).join('')
+      : `<label class="kat-sel"><span>Kategori</span><select name="kategori">${KAT_PENGELUARAN.map(x => `<option>${x}</option>`).join('')}</select></label>`;
+    $('lbl-modal').hidden = !pj;
+    document.querySelector('#lbl-harga span').textContent = pj ? 'Harga jual' : 'Nominal';
+  }
+
+  function setDefaults() {
+    form().tgl.value = iso(today);
+    syncJenis();
+  }
+
+  function setFormDate(key) { form().tgl.value = key; }
+  function focusKet() { form().ket.focus(); }
+
+  function showError(msg) { const e = $('err'); e.textContent = msg; e.hidden = false; }
+  function clearError() { $('err').hidden = true; }
+
+  let tt;
+  // Notifikasi singkat. Kalau onUndo diberikan, muncul tombol Batalkan.
+  function toast(msg, onUndo) {
+    const t = $('toast');
+    t.innerHTML = '';
+    const s = document.createElement('span');
+    s.textContent = msg;
+    t.appendChild(s);
+    if (onUndo) {
+      const b = document.createElement('button');
+      b.textContent = 'Batalkan';
+      b.onclick = () => { onUndo(); t.hidden = true; };
+      t.appendChild(b);
+    }
+    t.hidden = false;
+    clearTimeout(tt);
+    tt = setTimeout(() => { t.hidden = true; }, 5000);
+  }
+
+  function start() {
+    $('tgl-hari').textContent = today.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    setDefaults();
+    renderAll();
+  }
+
+  return {
+    fmt, esc,
+    start, renderAll, renderList, renderCal, renderCalDetail, showView,
+    syncJenis, setDefaults, setFormDate, focusKet,
+    showError, clearError, toast
+  };
+})();

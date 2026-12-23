@@ -191,11 +191,14 @@ const View = (() => {
 
   // ---- Halaman layanan: header, kolom nomor tujuan, dan produk jenis itu ----
   let curSvc = null;
-  const lFilter = { op: '', q: '', sort: 'murah' };
+  const lFilter = { q: '', sort: 'murah' };
+  // Pilihan menu yang sudah dibuka, mis. ['Indosat', 'Isi Ulang Kuota', 'Freedom Internet Harian'].
+  const lPath = [];
+  const LEVELS = ['operator', 'sub', 'submenu'];
 
   function openLayanan(nama) {
     curSvc = nama;
-    lFilter.op = '';
+    lPath.length = 0;
     lFilter.q = '';
     $('lsearch').value = '';
     $('lnomor').value = '';
@@ -209,35 +212,49 @@ const View = (() => {
     ico.hidden = !f;
     if (f) ico.src = `assets/icons/${f}.png`;
     $('lhead-nama').textContent = curSvc;
-    // Operator (XL, Telkomsel, ...) jadi pilihan chip, supaya nominal yang banyak tetap mudah dicari.
-    const ops = [...new Set(Model.produkAktif().filter(p => p.kategori === curSvc).map(p => p.operator).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'id'));
-    if (lFilter.op && !ops.includes(lFilter.op)) lFilter.op = '';
-    $('lchips').innerHTML = ['', ...ops].map(o =>
-      `<button type="button" class="chip${lFilter.op === o ? ' is-on' : ''}" data-lop="${esc(o)}">${o ? esc(o) : 'Semua'}</button>`
-    ).join('');
-    const q = lFilter.q.trim().toLowerCase();
-    const list = sortProduk(
-      Model.produkAktif().filter(p => p.kategori === curSvc
-        && (!lFilter.op || p.operator === lFilter.op)
-        && (!q || (p.nama + ' ' + (p.operator || '') + ' ' + (p.sub || '')).toLowerCase().includes(q))),
-      lFilter.sort
-    );
-    // Paket dikelompokkan per kategori (mis. Freedom Internet, Indosat Data). Yang tanpa kategori di bagian akhir.
-    const grup = new Map();
-    list.forEach(p => {
-      const k = p.sub || 'Lainnya';
-      if (!grup.has(k)) grup.set(k, []);
-      grup.get(k).push(p);
-    });
-    const urutan = [...grup.keys()].sort((a, b) => (a === 'Lainnya') - (b === 'Lainnya') || a.localeCompare(b, 'id'));
+    const semua = Model.produkAktif().filter(p => p.kategori === curSvc);
     const prodBtn = p => `<button type="button" class="prod prod-btn" data-sale="${p.id}">
           <span class="prod-txt"><span class="prod-n">${esc(p.nama)}</span><small>Ketuk untuk mencatat</small></span>
           <span class="prod-p">${fmt(p.harga_jual)}</span>
         </button>`;
-    $('llist').innerHTML = list.length
-      ? urutan.map(k => (urutan.length > 1 || k !== 'Lainnya' ? `<p class="sub-h">${esc(k)}</p>` : '') + grup.get(k).map(prodBtn).join('')).join('')
+    const q = lFilter.q.trim().toLowerCase();
+    // Pencarian: semua paket layanan ini dalam satu daftar, lengkap dengan jalurnya.
+    if (q) {
+      const hasil = sortProduk(semua.filter(p =>
+        (p.nama + ' ' + (p.operator || '') + ' ' + (p.sub || '') + ' ' + (p.submenu || '')).toLowerCase().includes(q)), lFilter.sort);
+      $('lcrumb').textContent = curSvc;
+      $('llist').innerHTML = hasil.length ? hasil.map(prodBtn).join('') : '<p class="empty">Tidak ada paket yang cocok.</p>';
+      return;
+    }
+    // Menu bertingkat: hanya paket yang cocok dengan pilihan yang sudah dibuka.
+    const dalam = semua.filter(p => lPath.every((v, i) => p[LEVELS[i]] === v));
+    $('lcrumb').textContent = [curSvc, ...lPath].join(' › ');
+    const kunci = LEVELS[lPath.length];
+    // Paket yang punya level berikutnya jadi menu; yang tidak punya langsung jadi produk.
+    const menu = new Map();
+    const langsung = [];
+    dalam.forEach(p => {
+      const v = kunci ? p[kunci] : null;
+      if (v) menu.set(v, (menu.get(v) || 0) + 1);
+      else langsung.push(p);
+    });
+    const menuHtml = [...menu.keys()].sort((a, b) => a.localeCompare(b, 'id')).map(v =>
+      `<button type="button" class="mrow" data-lgo="${esc(v)}"><span class="mrow-t">${esc(v)}</span><span class="mrow-n">${menu.get(v)} paket</span><span class="akun-chev" aria-hidden="true">›</span></button>`
+    ).join('');
+    const produkHtml = sortProduk(langsung, lFilter.sort).map(prodBtn).join('');
+    $('llist').innerHTML = (menuHtml || produkHtml)
+      ? menuHtml + produkHtml
       : `<p class="empty">Belum ada produk ${esc(curSvc)}. Tambah di menu Produk.</p>`;
+  }
+
+  // Masuk ke menu berikutnya, atau kembali satu tingkat. Kalau sudah di paling atas, kembali ke Beranda.
+  function lGo(nilai) {
+    lPath.push(nilai);
+    renderLayanan();
+  }
+  function lBack() {
+    if (lPath.length) { lPath.pop(); renderLayanan(); }
+    else showView('ringkasan');
   }
 
   // ---- Detail transaksi: tampilan struk untuk setiap transaksi yang sudah tercatat ----
@@ -307,6 +324,13 @@ const View = (() => {
     ].filter(Boolean).join('\n');
   }
 
+  // Saran submenu hanya dari data produk.
+  function fillSubmenuList() {
+    const subs = new Set(Model.allProduk().map(p => p.submenu).filter(Boolean));
+    $('submenus').innerHTML = [...subs].sort((a, b) => a.localeCompare(b, 'id'))
+      .map(s => `<option value="${esc(s)}"></option>`).join('');
+  }
+
   // Daftar operator milik pengguna, dengan tombol hapus.
   function renderOperatorList() {
     const ops = Model.allOperator();
@@ -360,6 +384,7 @@ const View = (() => {
     fillOperatorList();
     fillSubList();
     renderOperatorList();
+    fillSubmenuList();
   }
 
   function showView(name) {
@@ -470,7 +495,7 @@ const View = (() => {
           ${iconHtml(p.kategori)}
           <div class="row-main">
             <p class="row-t">${esc(p.nama)}${p.aktif ? '' : '<span class="tag">nonaktif</span>'}</p>
-            <p class="row-s">${esc(p.kategori)}${p.operator ? ' · ' + esc(p.operator) : ''}${p.sub ? ' · ' + esc(p.sub) : ''} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
+            <p class="row-s">${esc(p.kategori)}${p.operator ? ' · ' + esc(p.operator) : ''}${p.sub ? ' · ' + esc(p.sub) : ''}${p.submenu ? ' · ' + esc(p.submenu) : ''} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
           </div>
           <button class="btn ghost" type="button" data-edit="${p.id}">Ubah</button>
           <button class="btn ghost" type="button" data-toggle="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -488,6 +513,7 @@ const View = (() => {
     f.kategori.value = p.kategori;
     f.operator.value = p.operator || '';
     f.sub.value = p.sub || '';
+    f.submenu.value = p.submenu || '';
     f.harga_jual.value = p.harga_jual;
     f.modal.value = p.modal;
     f.aktif.checked = p.aktif;
@@ -569,7 +595,7 @@ const View = (() => {
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
     syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk, setKFilter, setPFilter,
     renderProdukList, fillProdukForm, resetProdukForm, setProdukError,
-    openLayanan, setEmail, openDetail, detailId, detailText, setLFilter,
+    openLayanan, setEmail, openDetail, detailId, detailText, setLFilter, lGo, lBack,
     showError, clearError, toast,
     showLogin, showApp, setLoginError
   };

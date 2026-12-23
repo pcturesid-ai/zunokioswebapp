@@ -177,9 +177,9 @@
           <div class="lhero">
             <div class="lhero-bg">
               <div class="lhero-top">
-                <button class="lback" type="button" data-goto="ringkasan" aria-label="Kembali">‹</button>
+                <button class="lback" type="button" id="lback" aria-label="Kembali">‹</button>
                 <div class="lhero-text">
-                  <p class="lhero-kicker">Layanan</p>
+                  <p class="lhero-kicker" id="lcrumb">Layanan</p>
                   <h1 class="lhead-t" id="lhead-nama"></h1>
                 </div>
                 <img id="lhead-ico" class="lhead-ico" src="" alt="">
@@ -192,7 +192,6 @@
           </div>
           <div class="panel">
             <div class="panel-head"><h2>Produk</h2></div>
-            <div class="kchips" id="lchips"></div>
             <div class="kbar"><input type="search" id="lsearch" placeholder="Cari produk" aria-label="Cari produk"><select id="lsort" aria-label="Urutkan"><option value="murah">Termurah</option><option value="mahal">Termahal</option><option value="nama">Nama</option></select></div>
             <div id="llist" class="prod-list"></div>
           </div>
@@ -292,9 +291,11 @@
             </div>
             <div class="grid2">
               <label><span>Operator</span><input name="operator" list="operators" maxlength="30" placeholder="mis. Telkomsel, XL, Axis"></label>
-              <label><span>Kategori paket</span><input name="sub" list="subs" maxlength="60" placeholder="mis. Freedom Internet"></label>
+              <label><span>Kategori</span><input name="sub" list="subs" maxlength="60" placeholder="mis. Isi Ulang Kuota"></label>
+              <label><span>Submenu</span><input name="submenu" list="submenus" maxlength="60" placeholder="mis. Freedom Internet Harian"></label>
               <datalist id="operators"></datalist>
               <datalist id="subs"></datalist>
+              <datalist id="submenus"></datalist>
             </div>
             <div class="grid2">
               <label><span>Harga jual</span><input type="number" name="harga_jual" min="1" step="500" inputmode="numeric"></label>

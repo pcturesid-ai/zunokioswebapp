@@ -113,7 +113,7 @@ const Controller = (() => {
       tgl: Model.iso(Model.today),
       jenis: 'penjualan',
       kategori: p.kategori,
-      ket: p.nama,
+      ket: [p.submenu || p.sub, p.nama].filter(Boolean).join(' · '),
       nomor,
       harga: p.harga_jual,
       modal: p.modal
@@ -192,6 +192,7 @@ const Controller = (() => {
       kategori: String(f.get('kategori') || '').trim(),
       operator: String(f.get('operator') || '').trim(),
       sub: String(f.get('sub') || '').trim(),
+      submenu: String(f.get('submenu') || '').trim(),
       harga_jual: Number(f.get('harga_jual')),
       modal: Number(f.get('modal') || 0),
       aktif: f.get('aktif') === 'on'
@@ -348,8 +349,9 @@ const Controller = (() => {
       if (p) View.fillProdukForm(p);
       return;
     }
-    const lop = e.target.closest('[data-lop]');
-    if (lop) { View.setLFilter({ op: lop.dataset.lop }); return; }
+    if (e.target.closest('#lback')) { View.lBack(); return; }
+    const lgo = e.target.closest('[data-lgo]');
+    if (lgo) { View.lGo(lgo.dataset.lgo); return; }
     const chip = e.target.closest('[data-chip]');
     if (chip) { View.setKFilter({ chip: chip.dataset.chip }); return; }
     const opdel = e.target.closest('[data-op-del]');

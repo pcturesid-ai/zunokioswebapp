@@ -191,6 +191,7 @@ const Controller = (() => {
       nama: String(f.get('nama') || '').trim(),
       kategori: String(f.get('kategori') || '').trim(),
       operator: String(f.get('operator') || '').trim(),
+      sub: String(f.get('sub') || '').trim(),
       harga_jual: Number(f.get('harga_jual')),
       modal: Number(f.get('modal') || 0),
       aktif: f.get('aktif') === 'on'

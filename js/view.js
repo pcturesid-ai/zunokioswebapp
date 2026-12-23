@@ -220,14 +220,23 @@ const View = (() => {
     const list = sortProduk(
       Model.produkAktif().filter(p => p.kategori === curSvc
         && (!lFilter.op || p.operator === lFilter.op)
-        && (!q || (p.nama + ' ' + (p.operator || '')).toLowerCase().includes(q))),
+        && (!q || (p.nama + ' ' + (p.operator || '') + ' ' + (p.sub || '')).toLowerCase().includes(q))),
       lFilter.sort
     );
-    $('llist').innerHTML = list.length
-      ? list.map(p => `<button type="button" class="prod prod-btn" data-sale="${p.id}">
-          <span class="prod-txt"><span class="prod-n">${esc(p.nama)}</span><small>${p.operator ? esc(p.operator) + ' · ' : ''}Ketuk untuk mencatat</small></span>
+    // Paket dikelompokkan per kategori (mis. Freedom Internet, Indosat Data). Yang tanpa kategori di bagian akhir.
+    const grup = new Map();
+    list.forEach(p => {
+      const k = p.sub || 'Lainnya';
+      if (!grup.has(k)) grup.set(k, []);
+      grup.get(k).push(p);
+    });
+    const urutan = [...grup.keys()].sort((a, b) => (a === 'Lainnya') - (b === 'Lainnya') || a.localeCompare(b, 'id'));
+    const prodBtn = p => `<button type="button" class="prod prod-btn" data-sale="${p.id}">
+          <span class="prod-txt"><span class="prod-n">${esc(p.nama)}</span><small>Ketuk untuk mencatat</small></span>
           <span class="prod-p">${fmt(p.harga_jual)}</span>
-        </button>`).join('')
+        </button>`;
+    $('llist').innerHTML = list.length
+      ? urutan.map(k => (urutan.length > 1 || k !== 'Lainnya' ? `<p class="sub-h">${esc(k)}</p>` : '') + grup.get(k).map(prodBtn).join('')).join('')
       : `<p class="empty">Belum ada produk ${esc(curSvc)}. Tambah di menu Produk.</p>`;
   }
 
@@ -311,6 +320,14 @@ const View = (() => {
       .map(o => `<option value="${esc(o)}"></option>`).join('');
   }
 
+  // Kategori paket yang sering dipakai, ditambah yang sudah ada di daftar produk.
+  const SUB_UMUM = ['Freedom Internet', 'Indosat Data', 'Mini Freedom', 'Isi Ulang Kuota', 'Voucher Data'];
+  function fillSubList() {
+    const subs = new Set([...SUB_UMUM, ...Model.allProduk().map(p => p.sub).filter(Boolean)]);
+    $('subs').innerHTML = [...subs].sort((a, b) => a.localeCompare(b, 'id'))
+      .map(s => `<option value="${esc(s)}"></option>`).join('');
+  }
+
   function setEmail(email) {
     $('aemail').textContent = email || '-';
     $('aavatar').textContent = (email || 'Z').charAt(0).toUpperCase();
@@ -335,6 +352,7 @@ const View = (() => {
     renderLayanan();
     renderDetail();
     fillOperatorList();
+    fillSubList();
   }
 
   function showView(name) {
@@ -445,7 +463,7 @@ const View = (() => {
           ${iconHtml(p.kategori)}
           <div class="row-main">
             <p class="row-t">${esc(p.nama)}${p.aktif ? '' : '<span class="tag">nonaktif</span>'}</p>
-            <p class="row-s">${esc(p.kategori)}${p.operator ? ' · ' + esc(p.operator) : ''} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
+            <p class="row-s">${esc(p.kategori)}${p.operator ? ' · ' + esc(p.operator) : ''}${p.sub ? ' · ' + esc(p.sub) : ''} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
           </div>
           <button class="btn ghost" type="button" data-edit="${p.id}">Ubah</button>
           <button class="btn ghost" type="button" data-toggle="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -461,6 +479,7 @@ const View = (() => {
     f.nama.value = p.nama;
     f.kategori.value = p.kategori;
     f.operator.value = p.operator || '';
+    f.sub.value = p.sub || '';
     f.harga_jual.value = p.harga_jual;
     f.modal.value = p.modal;
     f.aktif.checked = p.aktif;

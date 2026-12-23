@@ -180,6 +180,7 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 .akun-keluar{width:100%;margin-top:4px;background:var(--surface);color:var(--bad);border:1px solid var(--line)}
 
 /* Riwayat yang bisa dibuka */
+.sub-h{margin:8px 0 0;font:800 12px var(--sans);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .row-link{cursor:pointer;border-radius:12px}
 .row-link:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 

@@ -6,9 +6,31 @@ const Controller = (() => {
   let lastDeleted = null;
   let inApp = false;
 
+  // Batas waktu untuk permintaan ke server, supaya tombol tidak menunggu selamanya.
+  function withTimeout(promise, ms = 15000) {
+    let t;
+    const limit = new Promise((_, reject) => {
+      t = setTimeout(() => reject(new Error('timeout')), ms);
+    });
+    return Promise.race([promise, limit]).finally(() => clearTimeout(t));
+  }
+
+  // Kunci tombol login selagi permintaan berjalan, dan beri teks status.
+  function busy(on, which) {
+    const form = document.getElementById('login-form');
+    const signup = document.getElementById('signup');
+    const submit = form.querySelector('button[type="submit"]');
+    form.setAttribute('aria-busy', String(on));
+    [signup, submit].forEach(b => { b.disabled = on; });
+    submit.textContent = on && which === 'masuk' ? 'Memproses…' : 'Masuk';
+    signup.textContent = on && which === 'daftar' ? 'Memproses…' : 'Daftar';
+  }
+
   // Pesan kesalahan dalam bahasa Indonesia untuk kesalahan umum dari Supabase.
   function friendly(err) {
     const m = (err && err.message) || '';
+    if (m === 'timeout') return 'Server tidak merespons. Periksa koneksi internet, lalu coba lagi.';
+    if (/failed to fetch|networkerror|load failed|network request/i.test(m)) return 'Tidak bisa terhubung ke server. Periksa koneksi internet, lalu coba lagi.';
     if (/invalid login/i.test(m)) return 'Email atau kata sandi salah.';
     if (/already registered|already been registered/i.test(m)) return 'Email sudah terdaftar. Coba masuk.';
     if (/email not confirmed/i.test(m)) return 'Email belum dikonfirmasi. Cek kotak masuk kamu.';
@@ -46,10 +68,13 @@ const Controller = (() => {
     e.preventDefault();
     const f = new FormData(e.target);
     View.setLoginError('');
+    busy(true, 'masuk');
     try {
-      await Model.signIn(String(f.get('email')).trim(), String(f.get('password')));
+      await withTimeout(Model.signIn(String(f.get('email')).trim(), String(f.get('password'))));
     } catch (err) {
       View.setLoginError(friendly(err));
+    } finally {
+      busy(false);
     }
   }
 
@@ -58,11 +83,14 @@ const Controller = (() => {
     if (!form.reportValidity()) return;
     const f = new FormData(form);
     View.setLoginError('');
+    busy(true, 'daftar');
     try {
-      const session = await Model.signUp(String(f.get('email')).trim(), String(f.get('password')));
+      const session = await withTimeout(Model.signUp(String(f.get('email')).trim(), String(f.get('password'))));
       if (!session) View.toast('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.');
     } catch (err) {
       View.setLoginError(friendly(err));
+    } finally {
+      busy(false);
     }
   }
 

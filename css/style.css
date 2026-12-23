@@ -1,7 +1,7 @@
 /* Gaya utama aplikasi pembukuan. Warna brand dari logo: biru #0059AD, kuning #FFC107. */
 /* Warna brand dari logo: biru #0059AD dan kuning #FFC107. */
 :root{
-  --brand:#0059AD; --hero:#105e8a; --brand-ink:#00407d; --on-brand:#ffffff; --accent:#FFC107; --accent-soft:#fff3c4;
+  --brand:#0059AD; --hero:#0059AD; --brand-ink:#00407d; --on-brand:#ffffff; --accent:#FFC107; --accent-soft:#fff3c4;
   --bg:#f4f7fb; --surface:#ffffff; --fg:#14171f; --muted:#5b6678; --line:#e1e7f0; --field:#f6f8fc;
   --good:#0f7a3a; --bad:#b42318;
   --sans:"Plus Jakarta Sans","Inter",system-ui,sans-serif;

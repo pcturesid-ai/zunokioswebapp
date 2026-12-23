@@ -1,9 +1,20 @@
 /*
- * CONTROLLER: menghubungkan aksi pengguna (klik, isian form, filter)
+ * CONTROLLER: menghubungkan aksi pengguna (login, klik, isian form, filter)
  * ke Model dan View. Tidak menyusun HTML sendiri.
  */
 const Controller = (() => {
   let lastDeleted = null;
+  let inApp = false;
+
+  // Pesan kesalahan dalam bahasa Indonesia untuk kesalahan umum dari Supabase.
+  function friendly(err) {
+    const m = (err && err.message) || '';
+    if (/invalid login/i.test(m)) return 'Email atau kata sandi salah.';
+    if (/already registered|already been registered/i.test(m)) return 'Email sudah terdaftar. Coba masuk.';
+    if (/email not confirmed/i.test(m)) return 'Email belum dikonfirmasi. Cek kotak masuk kamu.';
+    if (/at least 6|least 6/i.test(m)) return 'Kata sandi minimal 6 karakter.';
+    return m || 'Terjadi kesalahan. Coba lagi.';
+  }
 
   function validate({ tgl, kategori, harga, modal }) {
     if (!tgl) return 'Isi tanggal transaksi.';
@@ -13,7 +24,57 @@ const Controller = (() => {
     return '';
   }
 
-  function onSubmit(e) {
+  // Dipanggil setiap kali status login berubah.
+  async function onSession(session) {
+    if (!session) {
+      inApp = false;
+      View.showLogin();
+      return;
+    }
+    if (inApp) return; // misalnya perpanjangan token: jangan reset form
+    inApp = true;
+    try {
+      await Model.load();
+    } catch (err) {
+      View.toast('Gagal memuat data: ' + friendly(err));
+    }
+    View.showApp();
+    View.start();
+  }
+
+  async function onLogin(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    View.setLoginError('');
+    try {
+      await Model.signIn(String(f.get('email')).trim(), String(f.get('password')));
+    } catch (err) {
+      View.setLoginError(friendly(err));
+    }
+  }
+
+  async function onSignup() {
+    const form = document.getElementById('login-form');
+    if (!form.reportValidity()) return;
+    const f = new FormData(form);
+    View.setLoginError('');
+    try {
+      const session = await Model.signUp(String(f.get('email')).trim(), String(f.get('password')));
+      if (!session) View.toast('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.');
+    } catch (err) {
+      View.setLoginError(friendly(err));
+    }
+  }
+
+  async function onLogout() {
+    try {
+      await Model.signOut();
+    } catch (err) {
+      View.toast('Gagal keluar: ' + friendly(err));
+    }
+  }
+
+  async function onSubmit(e) {
     e.preventDefault();
     const form = document.getElementById('form');
     const f = new FormData(form);
@@ -28,30 +89,49 @@ const Controller = (() => {
     };
     const msg = validate(entry);
     if (msg) { View.showError(msg); return; }
+    try {
+      await Model.add(entry);
+    } catch (err) {
+      View.showError('Gagal menyimpan: ' + friendly(err));
+      return;
+    }
     View.clearError();
-    Model.add(entry);
     form.reset();
     View.setDefaults();
     View.renderAll();
     View.toast('Transaksi tersimpan.');
   }
 
-  function onDelete(id) {
-    const removed = Model.removeById(id);
+  async function onDelete(id) {
+    let removed;
+    try {
+      removed = await Model.removeById(id);
+    } catch (err) {
+      View.toast('Gagal menghapus: ' + friendly(err));
+      return;
+    }
     if (!removed) return;
     lastDeleted = removed;
     View.renderAll();
-    View.toast('Transaksi dihapus.', () => {
-      if (lastDeleted) {
-        Model.restore(lastDeleted);
+    View.toast('Transaksi dihapus.', async () => {
+      if (!lastDeleted) return;
+      try {
+        await Model.restore(lastDeleted);
         lastDeleted = null;
         View.renderAll();
+      } catch (err) {
+        View.toast('Gagal membatalkan: ' + friendly(err));
       }
     });
   }
 
-  function onResetSample() {
-    Model.removeSample();
+  async function onResetSample() {
+    try {
+      await Model.removeSample();
+    } catch (err) {
+      View.toast('Gagal menghapus data contoh: ' + friendly(err));
+      return;
+    }
     View.renderAll();
     View.toast('Data contoh dihapus.');
   }
@@ -69,6 +149,7 @@ const Controller = (() => {
     if (e.target.closest('#prev')) { Model.shiftCalMonth(-1); View.renderCal(); return; }
     if (e.target.closest('#next')) { Model.shiftCalMonth(1); View.renderCal(); return; }
     if (e.target.closest('#reset')) { onResetSample(); return; }
+    if (e.target.closest('#logout')) { onLogout(); return; }
 
     if (e.target.closest('#catat')) {
       View.setFormDate(Model.ui.calSel);
@@ -78,6 +159,9 @@ const Controller = (() => {
   }
 
   function init() {
+    document.getElementById('login-form').addEventListener('submit', onLogin);
+    document.getElementById('signup').addEventListener('click', onSignup);
+
     const form = document.getElementById('form');
     form.addEventListener('change', e => { if (e.target.name === 'jenis') View.syncJenis(); });
     form.addEventListener('submit', onSubmit);
@@ -87,5 +171,5 @@ const Controller = (() => {
     document.addEventListener('click', onClick);
   }
 
-  return { init };
+  return { init, onSession };
 })();

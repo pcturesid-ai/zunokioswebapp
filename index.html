@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="app">
+<div class="app" hidden>
   <aside>
     <img class="logo" src="assets/logo-left-tag.png" alt="Zuno Kios">
     <nav aria-label="Menu utama">
@@ -29,6 +29,7 @@
           <header class="page-head">
             <h1>Ringkasan</h1>
             <p id="tgl-hari"></p>
+            <button class="btn ghost logout" id="logout" type="button">Keluar</button>
           </header>
 
           <div class="banner" id="banner" hidden>
@@ -125,9 +126,26 @@
   </main>
 </div>
 
+<section id="login" class="login" hidden>
+  <div class="login-card">
+    <img class="login-logo" src="assets/logo-left-tag.png" alt="Zuno Kios">
+    <h1>Masuk</h1>
+    <form id="login-form" novalidate>
+      <label><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
+      <label><span>Kata sandi</span><input type="password" name="password" autocomplete="current-password" minlength="6" required></label>
+      <p class="err" id="login-err" hidden></p>
+      <div class="actions">
+        <button class="btn ghost" type="button" id="signup">Daftar</button>
+        <button class="btn" type="submit">Masuk</button>
+      </div>
+    </form>
+  </div>
+</section>
+
 <div class="toast" id="toast" role="status" hidden></div>
 
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/model.js"></script>
 <script src="js/view.js"></script>
 <script src="js/controller.js"></script>

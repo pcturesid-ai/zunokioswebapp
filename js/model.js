@@ -1,11 +1,15 @@
 /*
- * MODEL: data transaksi, penyimpanan lokal, dan perhitungan.
- * Tidak menyentuh DOM. View dan Controller memakai API di bawah ini.
+ * MODEL: data transaksi di Supabase, sesi login, dan perhitungan.
+ * Tidak menyentuh DOM. Data dimuat ke cache `data` supaya perhitungan
+ * di View tetap bisa berjalan sinkron.
  */
 const Model = (() => {
-  const KEY = 'zuno-kios-pembukuan-v1';
-  const today = new Date();
+  // Kunci publik (publishable). Keamanan data dijaga oleh Row Level Security di database.
+  const SUPABASE_URL = 'https://rzspnrhgmsngnptboibf.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_yxdc1y2eMC19BoszrFuUwA_1t2V6KC_';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+  const today = new Date();
   const pad = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const addDays = (d, k) => { const x = new Date(d); x.setDate(x.getDate() + k); return x; };
@@ -24,37 +28,7 @@ const Model = (() => {
   const ICON = Object.fromEntries(LAYANAN);
   const KAT_PENGELUARAN = ['Stok', 'Sewa', 'Listrik', 'Gaji', 'Transport', 'Lainnya'];
 
-  function sample() {
-    const out = [];
-    let id = 1;
-    const jual = [
-      ['Pulsa Reguler', 'Telkomsel 50rb', 50000, 47500],
-      ['Paket Data', 'XL 10GB', 75000, 71000],
-      ['Token Listrik', 'PLN 100rb', 102000, 100000],
-      ['Pulsa Reguler', 'Indosat 20rb', 21000, 19200],
-      ['Telkom', 'Indihome', 350000, 348500],
-      ['Paket Data', 'Tri 5GB', 45000, 42000]
-    ];
-    for (let k = 0; k < 14; k++) {
-      const d = addDays(today, -k);
-      const n = k % 3 === 0 ? 4 : 2 + (k % 3);
-      for (let j = 0; j < n; j++) {
-        const t = jual[(k * 3 + j) % jual.length];
-        out.push({ id: id++, tgl: iso(d), jenis: 'penjualan', kategori: t[0], ket: t[1], harga: t[2], modal: t[3], contoh: true });
-      }
-    }
-    out.push({ id: id++, tgl: iso(today), jenis: 'pengeluaran', kategori: 'Stok', ket: 'Beli stok voucher', harga: 500000, modal: 0, contoh: true });
-    out.push({ id: id++, tgl: iso(addDays(today, -5)), jenis: 'pengeluaran', kategori: 'Listrik', ket: 'Listrik konter', harga: 150000, modal: 0, contoh: true });
-    return out;
-  }
-
-  function load() {
-    try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {}
-    return sample();
-  }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
-
-  let data = load();
+  let data = [];
 
   // Keadaan kalender (bulan yang tampil dan tanggal yang dipilih).
   const ui = {
@@ -62,37 +36,84 @@ const Model = (() => {
     calSel: iso(today)
   };
 
-  function all() { return data; }
+  // ---- Sesi login ----
+  async function getSession() {
+    const { data: { session } } = await sb.auth.getSession();
+    return session;
+  }
+  function onAuthChange(cb) {
+    sb.auth.onAuthStateChange((_event, session) => cb(session));
+  }
+  async function signIn(email, password) {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  }
+  // Mengembalikan sesi kalau email langsung aktif; null kalau perlu konfirmasi email dulu.
+  async function signUp(email, password) {
+    const { data: res, error } = await sb.auth.signUp({ email, password });
+    if (error) throw error;
+    return res.session;
+  }
+  async function signOut() {
+    const { error } = await sb.auth.signOut();
+    if (error) throw error;
+    data = [];
+  }
 
-  function add({ tgl, jenis, kategori, ket, harga, modal }) {
-    const id = data.reduce((m, t) => Math.max(m, t.id), 0) + 1;
-    const item = { id, tgl, jenis, kategori, ket, harga, modal, contoh: false };
-    data.push(item);
-    save();
-    return item;
+  // ---- Data transaksi ----
+  const COLS = 'id,tgl,jenis,kategori,ket,harga,modal,contoh';
+  const normalize = r => ({ ...r, harga: Number(r.harga), modal: Number(r.modal) });
+
+  async function load() {
+    const { data: rows, error } = await sb.from('transaksi')
+      .select(COLS)
+      .order('tgl', { ascending: false })
+      .order('id', { ascending: false });
+    if (error) throw error;
+    data = rows.map(normalize);
+    return data;
+  }
+
+  async function add({ tgl, jenis, kategori, ket, harga, modal }) {
+    const { data: row, error } = await sb.from('transaksi')
+      .insert({ tgl, jenis, kategori, ket, harga, modal })
+      .select(COLS)
+      .single();
+    if (error) throw error;
+    data.push(normalize(row));
+    return row;
   }
 
   // Mengembalikan { item, index } agar bisa dibatalkan, atau null kalau tidak ketemu.
-  function removeById(id) {
+  async function removeById(id) {
     const index = data.findIndex(t => t.id === id);
     if (index < 0) return null;
+    const { error } = await sb.from('transaksi').delete().eq('id', id);
+    if (error) throw error;
     const [item] = data.splice(index, 1);
-    save();
     return { item, index };
   }
 
-  function restore({ item, index }) {
-    data.splice(Math.min(index, data.length), 0, item);
-    save();
+  // Batalkan hapus: id baru dibuat database, jadi baris dimasukkan ulang.
+  async function restore({ item, index }) {
+    const { tgl, jenis, kategori, ket, harga, modal, contoh } = item;
+    const { data: row, error } = await sb.from('transaksi')
+      .insert({ tgl, jenis, kategori, ket, harga, modal, contoh })
+      .select(COLS)
+      .single();
+    if (error) throw error;
+    data.splice(Math.min(index, data.length), 0, normalize(row));
   }
 
-  function hasSample() { return data.some(t => t.contoh); }
-
-  function removeSample() {
+  async function removeSample() {
+    const { error } = await sb.from('transaksi').delete().eq('contoh', true);
+    if (error) throw error;
     data = data.filter(t => !t.contoh);
-    save();
   }
 
+  // ---- Pembacaan dan perhitungan (dari cache) ----
+  function all() { return data; }
+  function hasSample() { return data.some(t => t.contoh); }
   function forDay(key) { return data.filter(t => t.tgl === key).sort(sortFn); }
   function forMonth(prefix) { return data.filter(t => t.tgl.startsWith(prefix)); }
   function recent(n) { return [...data].sort(sortFn).slice(0, n); }
@@ -113,7 +134,9 @@ const Model = (() => {
   return {
     LAYANAN, ICON, KAT_PENGELUARAN,
     today, pad, iso, addDays, sortFn,
-    ui, all, add, removeById, restore, hasSample, removeSample,
-    forDay, forMonth, recent, sumFor, setCalSel, shiftCalMonth
+    ui,
+    getSession, onAuthChange, signIn, signUp, signOut,
+    load, add, removeById, restore, removeSample,
+    all, hasSample, forDay, forMonth, recent, sumFor, setCalSel, shiftCalMonth
   };
 })();

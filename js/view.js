@@ -204,6 +204,21 @@ const View = (() => {
     tt = setTimeout(() => { t.hidden = true; }, 5000);
   }
 
+  // Layar login dan layar aplikasi tidak tampil bersamaan.
+  function showLogin() {
+    $('login').hidden = false;
+    document.querySelector('.app').hidden = true;
+  }
+  function showApp() {
+    $('login').hidden = true;
+    document.querySelector('.app').hidden = false;
+  }
+  function setLoginError(msg) {
+    const e = $('login-err');
+    e.textContent = msg || '';
+    e.hidden = !msg;
+  }
+
   function start() {
     $('tgl-hari').textContent = today.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     setDefaults();
@@ -214,6 +229,7 @@ const View = (() => {
     fmt, esc,
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
     syncJenis, setDefaults, setFormDate, focusKet,
-    showError, clearError, toast
+    showError, clearError, toast,
+    showLogin, showApp, setLoginError
   };
 })();

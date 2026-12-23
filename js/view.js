@@ -243,10 +243,12 @@ const View = (() => {
 
   // Layar login dan layar aplikasi tidak tampil bersamaan.
   function showLogin() {
+    $('boot').hidden = true;
     $('login').hidden = false;
     document.querySelector('.app').hidden = true;
   }
   function showApp() {
+    $('boot').hidden = true;
     $('login').hidden = true;
     document.querySelector('.app').hidden = false;
   }

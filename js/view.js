@@ -191,9 +191,13 @@ const View = (() => {
 
   // ---- Halaman layanan: header, kolom nomor tujuan, dan produk jenis itu ----
   let curSvc = null;
+  const lFilter = { op: '', q: '', sort: 'murah' };
 
   function openLayanan(nama) {
     curSvc = nama;
+    lFilter.op = '';
+    lFilter.q = '';
+    $('lsearch').value = '';
     $('lnomor').value = '';
     showView('layanan');
   }
@@ -205,10 +209,23 @@ const View = (() => {
     ico.hidden = !f;
     if (f) ico.src = `assets/icons/${f}.png`;
     $('lhead-nama').textContent = curSvc;
-    const list = sortProduk(Model.produkAktif().filter(p => p.kategori === curSvc), 'murah');
+    // Operator (XL, Telkomsel, ...) jadi pilihan chip, supaya nominal yang banyak tetap mudah dicari.
+    const ops = [...new Set(Model.produkAktif().filter(p => p.kategori === curSvc).map(p => p.operator).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'id'));
+    if (lFilter.op && !ops.includes(lFilter.op)) lFilter.op = '';
+    $('lchips').innerHTML = ['', ...ops].map(o =>
+      `<button type="button" class="chip${lFilter.op === o ? ' is-on' : ''}" data-lop="${esc(o)}">${o ? esc(o) : 'Semua'}</button>`
+    ).join('');
+    const q = lFilter.q.trim().toLowerCase();
+    const list = sortProduk(
+      Model.produkAktif().filter(p => p.kategori === curSvc
+        && (!lFilter.op || p.operator === lFilter.op)
+        && (!q || (p.nama + ' ' + (p.operator || '')).toLowerCase().includes(q))),
+      lFilter.sort
+    );
     $('llist').innerHTML = list.length
       ? list.map(p => `<button type="button" class="prod prod-btn" data-sale="${p.id}">
-          <span class="prod-txt"><span class="prod-n">${esc(p.nama)}</span><small>Ketuk untuk mencatat penjualan</small></span>
+          <span class="prod-txt"><span class="prod-n">${esc(p.nama)}</span><small>${p.operator ? esc(p.operator) + ' · ' : ''}Ketuk untuk mencatat</small></span>
           <span class="prod-p">${fmt(p.harga_jual)}</span>
         </button>`).join('')
       : `<p class="empty">Belum ada produk ${esc(curSvc)}. Tambah di menu Produk.</p>`;
@@ -281,6 +298,19 @@ const View = (() => {
     ].filter(Boolean).join('\n');
   }
 
+  function setLFilter(patch) {
+    Object.assign(lFilter, patch);
+    renderLayanan();
+  }
+
+  // Operator yang sering dipakai, ditambah yang sudah ada di daftar produk.
+  const OPERATOR_UMUM = ['Telkomsel', 'XL', 'Axis', 'Indosat', 'Tri', 'Smartfren', 'By.U'];
+  function fillOperatorList() {
+    const ops = new Set([...OPERATOR_UMUM, ...Model.allProduk().map(p => p.operator).filter(Boolean)]);
+    $('operators').innerHTML = [...ops].sort((a, b) => a.localeCompare(b, 'id'))
+      .map(o => `<option value="${esc(o)}"></option>`).join('');
+  }
+
   function setEmail(email) {
     $('aemail').textContent = email || '-';
     $('aavatar').textContent = (email || 'Z').charAt(0).toUpperCase();
@@ -304,6 +334,7 @@ const View = (() => {
     renderProdukList();
     renderLayanan();
     renderDetail();
+    fillOperatorList();
   }
 
   function showView(name) {
@@ -406,7 +437,7 @@ const View = (() => {
   function renderProdukList() {
     const q = pFilter.q.trim().toLowerCase();
     const list = sortProduk(
-      Model.allProduk().filter(p => !q || (p.nama + ' ' + p.kategori).toLowerCase().includes(q)),
+      Model.allProduk().filter(p => !q || (p.nama + ' ' + p.kategori + ' ' + (p.operator || '')).toLowerCase().includes(q)),
       pFilter.sort
     );
     $('plist').innerHTML = list.length
@@ -414,7 +445,7 @@ const View = (() => {
           ${iconHtml(p.kategori)}
           <div class="row-main">
             <p class="row-t">${esc(p.nama)}${p.aktif ? '' : '<span class="tag">nonaktif</span>'}</p>
-            <p class="row-s">${esc(p.kategori)} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
+            <p class="row-s">${esc(p.kategori)}${p.operator ? ' · ' + esc(p.operator) : ''} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
           </div>
           <button class="btn ghost" type="button" data-edit="${p.id}">Ubah</button>
           <button class="btn ghost" type="button" data-toggle="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -429,6 +460,7 @@ const View = (() => {
     f.pid.value = p.id;
     f.nama.value = p.nama;
     f.kategori.value = p.kategori;
+    f.operator.value = p.operator || '';
     f.harga_jual.value = p.harga_jual;
     f.modal.value = p.modal;
     f.aktif.checked = p.aktif;
@@ -510,7 +542,7 @@ const View = (() => {
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
     syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk, setKFilter, setPFilter,
     renderProdukList, fillProdukForm, resetProdukForm, setProdukError,
-    openLayanan, setEmail, openDetail, detailId, detailText,
+    openLayanan, setEmail, openDetail, detailId, detailText, setLFilter,
     showError, clearError, toast,
     showLogin, showApp, setLoginError
   };

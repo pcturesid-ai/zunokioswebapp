@@ -93,7 +93,7 @@ const Model = (() => {
   }
 
   // ---- Data produk (daftar layanan yang dijual konter) ----
-  const PCOLS = 'id,nama,kategori,harga_jual,modal,aktif';
+  const PCOLS = 'id,nama,kategori,operator,harga_jual,modal,aktif';
   let produk = [];
   const normProduk = r => ({ ...r, harga_jual: Number(r.harga_jual), modal: Number(r.modal), aktif: !!r.aktif });
 
@@ -110,8 +110,8 @@ const Model = (() => {
   function produkAktif() { return produk.filter(p => p.aktif); }
 
   // Tambah (tanpa id) atau ubah (dengan id) satu produk.
-  async function saveProduk({ id, nama, kategori, harga_jual, modal, aktif }) {
-    const payload = { nama, kategori, harga_jual, modal, aktif };
+  async function saveProduk({ id, nama, kategori, operator, harga_jual, modal, aktif }) {
+    const payload = { nama, kategori, operator: operator || null, harga_jual, modal, aktif };
     if (id) {
       const { data: row, error } = await sb.from('produk').update(payload).eq('id', id).select(PCOLS).single();
       if (error) throw error;

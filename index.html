@@ -192,6 +192,8 @@
           </div>
           <div class="panel">
             <div class="panel-head"><h2>Produk</h2></div>
+            <div class="kchips" id="lchips"></div>
+            <div class="kbar"><input type="search" id="lsearch" placeholder="Cari produk" aria-label="Cari produk"><select id="lsort" aria-label="Urutkan"><option value="murah">Termurah</option><option value="mahal">Termahal</option><option value="nama">Nama</option></select></div>
             <div id="llist" class="prod-list"></div>
           </div>
         </div>
@@ -278,6 +280,10 @@
             <div class="grid2">
               <label><span>Nama produk</span><input name="nama" maxlength="80" placeholder="mis. Telkomsel 10rb"></label>
               <label><span>Jenis layanan</span><select name="kategori" id="pkat"></select></label>
+            </div>
+            <div class="grid2">
+              <label><span>Operator</span><input name="operator" list="operators" maxlength="30" placeholder="mis. Telkomsel, XL, Axis"></label>
+              <datalist id="operators"></datalist>
             </div>
             <div class="grid2">
               <label><span>Harga jual</span><input type="number" name="harga_jual" min="1" step="500" inputmode="numeric"></label>

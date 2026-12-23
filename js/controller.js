@@ -190,6 +190,7 @@ const Controller = (() => {
       id: pid ? Number(pid) : undefined,
       nama: String(f.get('nama') || '').trim(),
       kategori: String(f.get('kategori') || '').trim(),
+      operator: String(f.get('operator') || '').trim(),
       harga_jual: Number(f.get('harga_jual')),
       modal: Number(f.get('modal') || 0),
       aktif: f.get('aktif') === 'on'
@@ -303,6 +304,8 @@ const Controller = (() => {
       if (p) View.fillProdukForm(p);
       return;
     }
+    const lop = e.target.closest('[data-lop]');
+    if (lop) { View.setLFilter({ op: lop.dataset.lop }); return; }
     const chip = e.target.closest('[data-chip]');
     if (chip) { View.setKFilter({ chip: chip.dataset.chip }); return; }
     const tg = e.target.closest('[data-toggle]');
@@ -343,6 +346,8 @@ const Controller = (() => {
     form.addEventListener('input', e => {
       if (e.target.id === 'ksearch') View.setKFilter({ q: e.target.value });
     });
+    document.getElementById('lsearch').addEventListener('input', e => View.setLFilter({ q: e.target.value }));
+    document.getElementById('lsort').addEventListener('change', e => View.setLFilter({ sort: e.target.value }));
     document.getElementById('pksearch').addEventListener('input', e => View.setPFilter({ q: e.target.value }));
     document.getElementById('pksort').addEventListener('change', e => View.setPFilter({ sort: e.target.value }));
     form.addEventListener('submit', onSubmit);

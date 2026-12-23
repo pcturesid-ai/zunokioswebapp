@@ -69,7 +69,7 @@ const Model = (() => {
   }
 
   // ---- Data transaksi ----
-  const COLS = 'id,tgl,jenis,kategori,ket,harga,modal,contoh';
+  const COLS = 'id,tgl,jenis,kategori,ket,harga,modal,contoh,nomor,created_at';
   const normalize = r => ({ ...r, harga: Number(r.harga), modal: Number(r.modal) });
 
   async function load() {
@@ -82,9 +82,9 @@ const Model = (() => {
     return data;
   }
 
-  async function add({ tgl, jenis, kategori, ket, harga, modal }) {
+  async function add({ tgl, jenis, kategori, ket, harga, modal, nomor }) {
     const { data: row, error } = await sb.from('transaksi')
-      .insert({ tgl, jenis, kategori, ket, harga, modal })
+      .insert({ tgl, jenis, kategori, ket, harga, modal, nomor: nomor || null })
       .select(COLS)
       .single();
     if (error) throw error;
@@ -136,9 +136,9 @@ const Model = (() => {
 
   // Batalkan hapus: id baru dibuat database, jadi baris dimasukkan ulang.
   async function restore({ item, index }) {
-    const { tgl, jenis, kategori, ket, harga, modal, contoh } = item;
+    const { tgl, jenis, kategori, ket, harga, modal, contoh, nomor } = item;
     const { data: row, error } = await sb.from('transaksi')
-      .insert({ tgl, jenis, kategori, ket, harga, modal, contoh })
+      .insert({ tgl, jenis, kategori, ket, harga, modal, contoh, nomor: nomor || null })
       .select(COLS)
       .single();
     if (error) throw error;

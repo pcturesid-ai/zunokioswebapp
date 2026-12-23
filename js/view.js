@@ -33,7 +33,7 @@ const View = (() => {
 
   function rowHtml(t) {
     const pj = t.jenis === 'penjualan';
-    return `<li class="row">
+    return `<li class="row row-link" data-detail="${t.id}">
       ${iconHtml(t.kategori)}
       <div class="row-main">
         <p class="row-t">${esc(t.kategori)}${t.ket ? ' · ' + esc(t.ket) : ''}${t.contoh ? '<span class="tag">contoh</span>' : ''}</p>
@@ -214,6 +214,73 @@ const View = (() => {
       : `<p class="empty">Belum ada produk ${esc(curSvc)}. Tambah di menu Produk.</p>`;
   }
 
+  // ---- Detail transaksi: tampilan struk untuk setiap transaksi yang sudah tercatat ----
+  let curDetail = null;
+  const WIB = { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' };
+
+  function openDetail(id) {
+    curDetail = Number(id);
+    showView('detail');
+  }
+
+  function detailId() { return curDetail; }
+
+  function findDetail() {
+    return curDetail == null ? null : Model.all().find(t => t.id === curDetail) || null;
+  }
+
+  function waktuOf(t) {
+    return t.created_at ? new Date(t.created_at).toLocaleString('id-ID', WIB) + ' WIB' : fdate(t.tgl);
+  }
+
+  function renderDetail() {
+    if (curDetail == null || $('v-detail').hidden) return;
+    const t = findDetail();
+    if (!t) { $('detail-card').innerHTML = '<p class="empty">Transaksi tidak ditemukan.</p>'; return; }
+    const pj = t.jenis === 'penjualan';
+    const baris = (k, v) => `<div class="rrow"><span>${k}</span><span>${v}</span></div>`;
+    const info = [
+      baris('Tanggal', esc(waktuOf(t))),
+      baris('Jenis', pj ? 'Penjualan' : 'Pengeluaran'),
+      baris('Layanan', esc(t.kategori)),
+      pj ? baris('Nomor tujuan', t.nomor ? esc(t.nomor) : '—') : baris('Keterangan', t.ket ? esc(t.ket) : '—')
+    ].join('');
+    const harga = pj
+      ? baris('Harga jual', fmt(t.harga)) + baris('Modal', fmt(t.modal)) + baris('Laba', fmt(t.harga - t.modal))
+      : baris('Nominal', fmt(t.harga));
+    $('detail-card').innerHTML = `
+      <div class="rstatus">
+        <span class="rstatus-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12.5l2.7 2.6L16 9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div><strong>Transaksi Berhasil</strong><small>${esc(t.kategori)} berhasil dicatat</small></div>
+      </div>
+      <p class="rtitle">${esc(pj ? (t.ket || t.kategori) : t.kategori)}</p>
+      <div class="rbox">
+        <div><small>ID transaksi</small><strong>${t.id}</strong></div>
+        <button class="btn ghost" type="button" id="dsalin">Salin</button>
+      </div>
+      <div class="rrows">${info}</div>
+      <p class="rsec">Rincian harga</p>
+      <div class="rrows">${harga}</div>`;
+  }
+
+  // Teks ringkas untuk dibagikan.
+  function detailText() {
+    const t = findDetail();
+    if (!t) return '';
+    const pj = t.jenis === 'penjualan';
+    return [
+      'Transaksi Berhasil',
+      pj ? (t.ket || t.kategori) : t.kategori,
+      `Tanggal: ${waktuOf(t)}`,
+      `ID transaksi: ${t.id}`,
+      `Layanan: ${t.kategori}`,
+      pj && t.nomor ? `Nomor tujuan: ${t.nomor}` : null,
+      pj ? `Harga jual: ${fmt(t.harga)}` : `Nominal: ${fmt(t.harga)}`,
+      pj ? `Laba: ${fmt(t.harga - t.modal)}` : null,
+      '— Zuno Kios'
+    ].filter(Boolean).join('\n');
+  }
+
   function setEmail(email) {
     $('aemail').textContent = email || '-';
     $('aavatar').textContent = (email || 'Z').charAt(0).toUpperCase();
@@ -236,12 +303,13 @@ const View = (() => {
     renderCal();
     renderProdukList();
     renderLayanan();
+    renderDetail();
   }
 
   function showView(name) {
     document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== 'v-' + name; });
     // Halaman layanan adalah turunan Beranda, jadi menu Beranda tetap menyala.
-    const navName = name === 'layanan' ? 'ringkasan' : name;
+    const navName = { layanan: 'ringkasan', detail: 'transaksi' }[name] || name;
     document.querySelectorAll('.nav-btn').forEach(b => {
       const on = b.dataset.view === navName;
       b.classList.toggle('is-on', on);
@@ -442,7 +510,7 @@ const View = (() => {
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
     syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk, setKFilter, setPFilter,
     renderProdukList, fillProdukForm, resetProdukForm, setProdukError,
-    openLayanan, setEmail,
+    openLayanan, setEmail, openDetail, detailId, detailText,
     showError, clearError, toast,
     showLogin, showApp, setLoginError
   };

@@ -113,7 +113,8 @@ const Controller = (() => {
       tgl: Model.iso(Model.today),
       jenis: 'penjualan',
       kategori: p.kategori,
-      ket: [p.nama, nomor].filter(Boolean).join(' · '),
+      ket: p.nama,
+      nomor,
       harga: p.harga_jual,
       modal: p.modal
     };
@@ -252,6 +253,32 @@ const Controller = (() => {
     View.toast('Data contoh dihapus.');
   }
 
+  // Salin ID transaksi dan bagikan detail lewat fitur bagikan HP (kalau ada), atau salin teksnya.
+  async function onSalinId() {
+    try {
+      await navigator.clipboard.writeText(String(View.detailId()));
+      View.toast('ID transaksi disalin.');
+    } catch (err) {
+      View.toast('Tidak bisa menyalin. Pilih angkanya lalu salin manual.');
+    }
+  }
+
+  async function onBagikan() {
+    const text = View.detailText();
+    if (!text) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Detail Transaksi', text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      View.toast('Detail disalin. Tempel untuk dibagikan.');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      View.toast('Gagal membagikan. Coba lagi.');
+    }
+  }
+
   function onClick(e) {
     const nav = e.target.closest('[data-view],[data-goto]');
     if (nav) { View.showView(nav.dataset.view || nav.dataset.goto); return; }
@@ -263,6 +290,12 @@ const Controller = (() => {
 
     const del = e.target.closest('[data-del]');
     if (del) { onDelete(Number(del.dataset.del)); return; }
+
+    const detail = e.target.closest('[data-detail]');
+    if (detail) { View.openDetail(detail.dataset.detail); return; }
+    if (e.target.closest('#dsalin')) { onSalinId(); return; }
+    if (e.target.closest('#dbagikan')) { onBagikan(); return; }
+    if (e.target.closest('#dcetak')) { window.print(); return; }
 
     const ed = e.target.closest('[data-edit]');
     if (ed) {

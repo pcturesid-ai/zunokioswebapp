@@ -7,7 +7,8 @@ const Model = (() => {
   // Kunci publik (publishable). Keamanan data dijaga oleh Row Level Security di database.
   const SUPABASE_URL = 'https://rzspnrhgmsngnptboibf.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_yxdc1y2eMC19BoszrFuUwA_1t2V6KC_';
-  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // Jika script Supabase gagal dimuat (mis. CDN diblokir), jangan sampai halaman kosong.
+  const sb = (typeof supabase !== 'undefined') ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
   const today = new Date();
   const pad = n => String(n).padStart(2, '0');
@@ -135,7 +136,7 @@ const Model = (() => {
   return {
     LAYANAN, ICON, KAT_PENGELUARAN,
     today, pad, iso, addDays, sortFn,
-    ui,
+    ui, ready: !!sb,
     getSession, onAuthChange, signIn, signUp, signOut,
     load, add, removeById, restore, removeSample,
     all, hasSample, forDay, forMonth, recent, sumFor, setCalSel, shiftCalMonth

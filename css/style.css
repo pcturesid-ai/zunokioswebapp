@@ -206,4 +206,6 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 /* Di layar Ringkasan, header biru sudah memuat identitas, jadi logo di atasnya disembunyikan di HP. */
 @media (max-width:820px){
   .app:has(#v-ringkasan:not([hidden])) .m-logo{display:none}
+  /* Di HP, kartu di bawah header mengulang angka yang sudah ada di header: disembunyikan. */
+  .app:has(#v-ringkasan:not([hidden])) #cards{display:none}
 }

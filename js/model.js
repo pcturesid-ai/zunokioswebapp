@@ -4,9 +4,10 @@
  * di View tetap bisa berjalan sinkron.
  */
 const Model = (() => {
-  // Kunci publik (publishable). Keamanan data dijaga oleh Row Level Security di database.
+  // Kunci anon publik (format JWT). Format sb_publishable_ tidak didukung supabase-js 2.45,
+  // jadi pakai kunci anon lama. Keamanan data dijaga oleh Row Level Security di database.
   const SUPABASE_URL = 'https://rzspnrhgmsngnptboibf.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_yxdc1y2eMC19BoszrFuUwA_1t2V6KC_';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ6c3BucmhnbXNuZ25wdGJvaWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5OTAxODQsImV4cCI6MjExMzU2NjE4NH0.6o8sc0Pe-JAhkRemhmtHga7bQUez8BCCWGoGmLYiIDU';
   // Klien dibuat setelah script Supabase berhasil dimuat (lihat connect).
   let sb = null;
   function connect() {

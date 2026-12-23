@@ -108,16 +108,19 @@ const Controller = (() => {
     const f = new FormData(form);
     const jenis = f.get('jenis');
     let kategori = String(f.get('kategori') || '');
+    let ket = String(f.get('ket') || '').trim();
     if (jenis === 'penjualan') {
-      // Pilihan berupa id produk; yang disimpan nama produknya.
+      // Pilihan berupa id produk: kategori yang disimpan adalah jenis layanannya (untuk ikon),
+      // dan nama produk ikut dicatat di keterangan.
       const p = Model.allProduk().find(x => String(x.id) === kategori);
-      kategori = p ? p.nama : '';
+      kategori = p ? p.kategori : '';
+      if (p) ket = [p.nama, ket].filter(Boolean).join(' · ');
     }
     const entry = {
       tgl: f.get('tgl'),
       jenis,
       kategori,
-      ket: String(f.get('ket') || '').trim(),
+      ket,
       harga: Number(f.get('harga')),
       modal: jenis === 'penjualan' ? Number(f.get('modal') || 0) : 0
     };
@@ -138,7 +141,7 @@ const Controller = (() => {
 
   function validateProduk({ nama, kategori, harga_jual, modal }) {
     if (!nama) return 'Isi nama produk.';
-    if (!kategori) return 'Isi kategori, misalnya Pulsa.';
+    if (!kategori) return 'Pilih jenis layanan.';
     if (!(harga_jual > 0)) return 'Isi harga jual lebih dari nol.';
     if (modal > harga_jual) return 'Modal lebih besar dari harga jual. Cek lagi angkanya.';
     return '';

@@ -178,11 +178,8 @@
             <input type="hidden" name="pid">
             <div class="grid2">
               <label><span>Nama produk</span><input name="nama" maxlength="80" placeholder="mis. Telkomsel 10rb"></label>
-              <label><span>Kategori</span><input name="kategori" maxlength="40" list="kategori-saran" placeholder="mis. Pulsa"></label>
+              <label><span>Jenis layanan</span><select name="kategori" id="pkat"></select></label>
             </div>
-            <datalist id="kategori-saran">
-              <option>Pulsa</option><option>Paket Data</option><option>Token Listrik</option><option>Transfer</option><option>Lainnya</option>
-            </datalist>
             <div class="grid2">
               <label><span>Harga jual</span><input type="number" name="harga_jual" min="1" step="500" inputmode="numeric"></label>
               <label><span>Modal</span><input type="number" name="modal" min="0" step="500" inputmode="numeric"></label>

@@ -212,7 +212,7 @@ const View = (() => {
       } else {
         kat.className = 'svc-grid';
         kat.innerHTML = list.map((p, i) =>
-          `<label class="svc"><input type="radio" name="kategori" value="${p.id}"${i === 0 ? ' checked' : ''}><span class="svc-box"><span>${esc(p.nama)}</span><small>${fmt(p.harga_jual)}</small></span></label>`
+          `<label class="svc"><input type="radio" name="kategori" value="${p.id}"${i === 0 ? ' checked' : ''}><span class="svc-box">${imgHtml(p.kategori)}<span>${esc(p.nama)}</span><small>${fmt(p.harga_jual)}</small></span></label>`
         ).join('');
         fillFromProduk(list[0].id);
       }
@@ -233,10 +233,22 @@ const View = (() => {
   }
 
   // ---- Halaman Produk ----
+  // Gambar ikon untuk jenis layanan (kosong kalau jenisnya tidak punya ikon).
+  function imgHtml(jenis) {
+    const f = ICON[jenis];
+    return f ? `<img src="assets/icons/${f}.png" alt="">` : '';
+  }
+
+  // Pilihan jenis layanan di form produk diisi dari daftar layanan yang punya ikon.
+  function fillJenisOptions() {
+    $('pkat').innerHTML = LAYANAN.map(([nama]) => `<option>${esc(nama)}</option>`).join('');
+  }
+
   function renderProdukList() {
     const list = Model.allProduk();
     $('plist').innerHTML = list.length
       ? `<ul class="rows">${list.map(p => `<li class="row">
+          ${iconHtml(p.kategori)}
           <div class="row-main">
             <p class="row-t">${esc(p.nama)}${p.aktif ? '' : '<span class="tag">nonaktif</span>'}</p>
             <p class="row-s">${esc(p.kategori)} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
@@ -323,6 +335,7 @@ const View = (() => {
   }
 
   function start() {
+    fillJenisOptions();
     setDefaults();
     renderAll();
   }

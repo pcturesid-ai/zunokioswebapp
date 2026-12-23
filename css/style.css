@@ -153,7 +153,25 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 .lnomor span{font-size:13px;color:var(--muted);font-weight:600}
 .prod-btn{width:100%;text-align:left;font:inherit;color:inherit}
 .prod-btn .prod-txt{flex:1}
-.akun-email{margin:0 0 12px;font-weight:700;overflow-wrap:anywhere}
+.akun-email{margin:0;font-weight:700;overflow-wrap:anywhere}
+
+/* Halaman Akun */
+.akun-card{display:flex;gap:14px;align-items:center;background:var(--hero);color:#fff;border-radius:16px;padding:16px}
+.akun-av{width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--brand-ink);display:grid;place-items:center;font:800 22px var(--sans);flex:none}
+.akun-who{min-width:0}
+.akun-nama{margin:0;font:800 16px var(--sans)}
+.akun-card .akun-email{color:#fff;font-weight:600;margin-top:2px}
+.akun-grup h2{font:800 12px var(--sans);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px}
+.akun-row{appearance:none;border:0;border-top:1px solid var(--line);background:none;width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;text-align:left;font:inherit;color:var(--fg);cursor:pointer}
+.akun-grup h2 + .akun-row{border-top:0}
+.akun-row.static{cursor:default}
+.akun-row:focus-visible{outline:3px solid var(--brand);outline-offset:2px;border-radius:10px}
+.akun-ico{width:36px;height:36px;border-radius:10px;background:var(--accent-soft);color:var(--brand);display:grid;place-items:center}
+.akun-txt{display:flex;flex-direction:column;min-width:0}
+.akun-txt strong{font-weight:700}
+.akun-txt small{color:var(--muted);font-size:12px;line-height:1.35}
+.akun-chev{color:var(--muted);font-size:22px;line-height:1}
+.akun-keluar{width:100%;margin-top:4px;background:var(--surface);color:var(--bad);border:1px solid var(--line)}
 
 .err{margin:0;color:var(--bad);font-weight:600;font-size:13px}
 .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}

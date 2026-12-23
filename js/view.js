@@ -216,6 +216,7 @@ const View = (() => {
 
   function setEmail(email) {
     $('aemail').textContent = email || '-';
+    $('aavatar').textContent = (email || 'Z').charAt(0).toUpperCase();
   }
 
   let chartResizeBound = false;

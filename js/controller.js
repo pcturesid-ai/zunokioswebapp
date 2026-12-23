@@ -40,7 +40,7 @@ const Controller = (() => {
 
   function validate({ tgl, kategori, harga, modal }) {
     if (!tgl) return 'Isi tanggal transaksi.';
-    if (!kategori) return 'Pilih kategori dulu.';
+    if (!kategori) return 'Pilih produk dulu. Kalau belum ada, tambah di menu Produk.';
     if (!(harga > 0)) return 'Isi nominal lebih dari nol.';
     if (modal > harga) return 'Modal lebih besar dari harga jual. Cek lagi angkanya.';
     return '';
@@ -56,7 +56,7 @@ const Controller = (() => {
     if (inApp) return; // misalnya perpanjangan token: jangan reset form
     inApp = true;
     try {
-      await Model.load();
+      await Promise.all([Model.load(), Model.loadProduk()]);
     } catch (err) {
       View.toast('Gagal memuat data: ' + friendly(err));
     }
@@ -107,10 +107,16 @@ const Controller = (() => {
     const form = document.getElementById('form');
     const f = new FormData(form);
     const jenis = f.get('jenis');
+    let kategori = String(f.get('kategori') || '');
+    if (jenis === 'penjualan') {
+      // Pilihan berupa id produk; yang disimpan nama produknya.
+      const p = Model.allProduk().find(x => String(x.id) === kategori);
+      kategori = p ? p.nama : '';
+    }
     const entry = {
       tgl: f.get('tgl'),
       jenis,
-      kategori: f.get('kategori'),
+      kategori,
       ket: String(f.get('ket') || '').trim(),
       harga: Number(f.get('harga')),
       modal: jenis === 'penjualan' ? Number(f.get('modal') || 0) : 0
@@ -128,6 +134,51 @@ const Controller = (() => {
     View.setDefaults();
     View.renderAll();
     View.toast('Transaksi tersimpan.');
+  }
+
+  function validateProduk({ nama, kategori, harga_jual, modal }) {
+    if (!nama) return 'Isi nama produk.';
+    if (!kategori) return 'Isi kategori, misalnya Pulsa.';
+    if (!(harga_jual > 0)) return 'Isi harga jual lebih dari nol.';
+    if (modal > harga_jual) return 'Modal lebih besar dari harga jual. Cek lagi angkanya.';
+    return '';
+  }
+
+  async function onSaveProduk(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const pid = String(f.get('pid') || '');
+    const p = {
+      id: pid ? Number(pid) : undefined,
+      nama: String(f.get('nama') || '').trim(),
+      kategori: String(f.get('kategori') || '').trim(),
+      harga_jual: Number(f.get('harga_jual')),
+      modal: Number(f.get('modal') || 0),
+      aktif: f.get('aktif') === 'on'
+    };
+    const msg = validateProduk(p);
+    if (msg) { View.setProdukError(msg); return; }
+    try {
+      await Model.saveProduk(p);
+    } catch (err) {
+      View.setProdukError('Gagal menyimpan produk: ' + friendly(err));
+      return;
+    }
+    View.resetProdukForm();
+    View.renderAll();
+    View.toast('Produk tersimpan.');
+  }
+
+  async function onToggleProduk(id) {
+    const p = Model.allProduk().find(x => x.id === id);
+    if (!p) return;
+    try {
+      await Model.saveProduk({ ...p, aktif: !p.aktif });
+    } catch (err) {
+      View.toast('Gagal mengubah produk: ' + friendly(err));
+      return;
+    }
+    View.renderAll();
   }
 
   async function onDelete(id) {
@@ -171,6 +222,16 @@ const Controller = (() => {
     const del = e.target.closest('[data-del]');
     if (del) { onDelete(Number(del.dataset.del)); return; }
 
+    const ed = e.target.closest('[data-edit]');
+    if (ed) {
+      const p = Model.allProduk().find(x => String(x.id) === ed.dataset.edit);
+      if (p) View.fillProdukForm(p);
+      return;
+    }
+    const tg = e.target.closest('[data-toggle]');
+    if (tg) { onToggleProduk(Number(tg.dataset.toggle)); return; }
+    if (e.target.closest('#pbatal')) { View.resetProdukForm(); return; }
+
     const day = e.target.closest('[data-day]');
     if (day) { Model.setCalSel(day.dataset.day); View.renderCal(); return; }
 
@@ -197,8 +258,12 @@ const Controller = (() => {
     document.getElementById('signup').addEventListener('click', onSignup);
 
     const form = document.getElementById('form');
-    form.addEventListener('change', e => { if (e.target.name === 'jenis') View.syncJenis(); });
+    form.addEventListener('change', e => {
+      if (e.target.name === 'jenis') View.syncJenis();
+      if (e.target.name === 'kategori' && form.jenis.value === 'penjualan') View.fillFromProduk(e.target.value);
+    });
     form.addEventListener('submit', onSubmit);
+    document.getElementById('pform').addEventListener('submit', onSaveProduk);
     document.getElementById('q').addEventListener('input', () => View.renderList());
     document.getElementById('fj').addEventListener('change', () => View.renderList());
     document.getElementById('fd').addEventListener('change', () => View.renderList());

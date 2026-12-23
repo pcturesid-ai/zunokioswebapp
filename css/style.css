@@ -109,6 +109,9 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 .svc-box img{width:44px;height:44px;object-fit:contain}
 .svc input:checked + .svc-box{border:2px solid var(--brand);background:var(--accent-soft)}
 .svc input:focus-visible + .svc-box{outline:3px solid var(--brand);outline-offset:2px}
+.svc-box small{font-size:11px;font-weight:500;color:var(--muted)}
+.check{display:flex;gap:8px;align-items:center;font-weight:600}
+.check input{width:18px;height:18px}
 
 .err{margin:0;color:var(--bad);font-weight:600;font-size:13px}
 .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}

@@ -184,6 +184,7 @@ const View = (() => {
     renderRecent();
     renderList();
     renderCal();
+    renderProdukList();
   }
 
   function showView(name) {
@@ -193,22 +194,85 @@ const View = (() => {
       b.classList.toggle('is-on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    // Daftar produk di form Transaksi ikut diperbarui setiap form dibuka.
+    if (name === 'transaksi') syncJenis();
     renderAll();
   }
 
-  // Form: kategori penjualan memakai kotak ikon, pengeluaran memakai daftar biasa.
+  // Form: penjualan memilih dari produk yang aktif, pengeluaran memakai daftar kategori biasa.
   function syncJenis() {
     const j = form().jenis.value;
     const pj = j === 'penjualan';
     const kat = $('kat');
-    kat.className = pj ? 'svc-grid' : '';
-    kat.innerHTML = pj
-      ? LAYANAN.map(([nama, f], i) =>
-          `<label class="svc"><input type="radio" name="kategori" value="${esc(nama)}"${i === 0 ? ' checked' : ''}><span class="svc-box"><img src="assets/icons/${f}.png" alt=""><span>${esc(nama)}</span></span></label>`
-        ).join('')
-      : `<label class="kat-sel"><span>Kategori</span><select name="kategori">${KAT_PENGELUARAN.map(x => `<option>${x}</option>`).join('')}</select></label>`;
+    if (pj) {
+      const list = Model.produkAktif();
+      if (!list.length) {
+        kat.className = '';
+        kat.innerHTML = '<p class="empty">Belum ada produk. <button class="btn ghost" type="button" data-goto="produk">Tambah produk</button></p>';
+      } else {
+        kat.className = 'svc-grid';
+        kat.innerHTML = list.map((p, i) =>
+          `<label class="svc"><input type="radio" name="kategori" value="${p.id}"${i === 0 ? ' checked' : ''}><span class="svc-box"><span>${esc(p.nama)}</span><small>${fmt(p.harga_jual)}</small></span></label>`
+        ).join('');
+        fillFromProduk(list[0].id);
+      }
+    } else {
+      kat.className = '';
+      kat.innerHTML = `<label class="kat-sel"><span>Kategori</span><select name="kategori">${KAT_PENGELUARAN.map(x => `<option>${x}</option>`).join('')}</select></label>`;
+    }
     $('lbl-modal').hidden = !pj;
     document.querySelector('#lbl-harga span').textContent = pj ? 'Harga jual' : 'Nominal';
+  }
+
+  // Mengisi harga jual dan modal sesuai produk yang dipilih; tetap bisa diubah.
+  function fillFromProduk(id) {
+    const p = Model.allProduk().find(x => String(x.id) === String(id));
+    if (!p) return;
+    form().harga.value = p.harga_jual;
+    form().modal.value = p.modal;
+  }
+
+  // ---- Halaman Produk ----
+  function renderProdukList() {
+    const list = Model.allProduk();
+    $('plist').innerHTML = list.length
+      ? `<ul class="rows">${list.map(p => `<li class="row">
+          <div class="row-main">
+            <p class="row-t">${esc(p.nama)}${p.aktif ? '' : '<span class="tag">nonaktif</span>'}</p>
+            <p class="row-s">${esc(p.kategori)} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
+          </div>
+          <button class="btn ghost" type="button" data-edit="${p.id}">Ubah</button>
+          <button class="btn ghost" type="button" data-toggle="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        </li>`).join('')}</ul>`
+      : '<p class="empty">Belum ada produk. Isi form di atas untuk menambah produk pertama.</p>';
+  }
+
+  function fillProdukForm(p) {
+    const f = $('pform');
+    f.pid.value = p.id;
+    f.nama.value = p.nama;
+    f.kategori.value = p.kategori;
+    f.harga_jual.value = p.harga_jual;
+    f.modal.value = p.modal;
+    f.aktif.checked = p.aktif;
+    $('ptitle').textContent = 'Ubah produk';
+    setProdukError('');
+    f.nama.focus();
+  }
+
+  function resetProdukForm() {
+    const f = $('pform');
+    f.reset();
+    f.pid.value = '';
+    f.aktif.checked = true;
+    $('ptitle').textContent = 'Tambah produk';
+    setProdukError('');
+  }
+
+  function setProdukError(msg) {
+    const e = $('perr');
+    e.textContent = msg || '';
+    e.hidden = !msg;
   }
 
   function setDefaults() {
@@ -266,7 +330,8 @@ const View = (() => {
   return {
     fmt, esc,
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
-    syncJenis, setDefaults, setFormDate, focusKet,
+    syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk,
+    renderProdukList, fillProdukForm, resetProdukForm, setProdukError,
     showError, clearError, toast,
     showLogin, showApp, setLoginError
   };

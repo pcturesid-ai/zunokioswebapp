@@ -65,6 +65,7 @@ const Model = (() => {
     const { error } = await sb.auth.signOut();
     if (error) throw error;
     data = [];
+    produk = [];
   }
 
   // ---- Data transaksi ----
@@ -89,6 +90,38 @@ const Model = (() => {
     if (error) throw error;
     data.push(normalize(row));
     return row;
+  }
+
+  // ---- Data produk (daftar layanan yang dijual konter) ----
+  const PCOLS = 'id,nama,kategori,harga_jual,modal,aktif';
+  let produk = [];
+  const normProduk = r => ({ ...r, harga_jual: Number(r.harga_jual), modal: Number(r.modal), aktif: !!r.aktif });
+
+  async function loadProduk() {
+    const { data: rows, error } = await sb.from('produk')
+      .select(PCOLS)
+      .order('kategori', { ascending: true })
+      .order('nama', { ascending: true });
+    if (error) throw error;
+    produk = rows.map(normProduk);
+    return produk;
+  }
+  function allProduk() { return produk; }
+  function produkAktif() { return produk.filter(p => p.aktif); }
+
+  // Tambah (tanpa id) atau ubah (dengan id) satu produk.
+  async function saveProduk({ id, nama, kategori, harga_jual, modal, aktif }) {
+    const payload = { nama, kategori, harga_jual, modal, aktif };
+    if (id) {
+      const { data: row, error } = await sb.from('produk').update(payload).eq('id', id).select(PCOLS).single();
+      if (error) throw error;
+      produk = produk.map(p => p.id === id ? normProduk(row) : p);
+      return normProduk(row);
+    }
+    const { data: row, error } = await sb.from('produk').insert(payload).select(PCOLS).single();
+    if (error) throw error;
+    produk.push(normProduk(row));
+    return normProduk(row);
   }
 
   // Mengembalikan { item, index } agar bisa dibatalkan, atau null kalau tidak ketemu.
@@ -144,6 +177,7 @@ const Model = (() => {
     ui, connect,
     getSession, onAuthChange, signIn, signUp, signOut,
     load, add, removeById, restore, removeSample,
+    loadProduk, allProduk, produkAktif, saveProduk,
     all, hasSample, forDay, forMonth, recent, sumFor, setCalSel, shiftCalMonth
   };
 })();

@@ -56,13 +56,22 @@ const View = (() => {
 
   function renderChart() {
     const svg = $('chart');
-    const W = 520, H = 240, L = 74, R = 10, T = 10, B = 30;
+    // Lebar mengikuti kartu agar grafik memenuhi ruang dan teks tetap ukuran asli.
+    const W = Math.max(300, svg.clientWidth || 520), H = 240, L = 60, R = 10, T = 10, B = 30;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const vals = [...Array(7)].map((_, i) => {
       const d = addDays(today, i - 6);
       const s = Model.sumFor(Model.forDay(iso(d)));
       return { o: s.omzet, l: s.laba, lab: d.toLocaleDateString('id-ID', { weekday: 'short' }) };
     });
-    const max = Math.max(1, ...vals.map(v => v.o));
+    // Skala sumbu dibulatkan ke angka yang rapi (mis. 25 rb, 50 rb, 100 rb).
+    const niceMax = m => {
+      if (m <= 0) return 100000;
+      const p = Math.pow(10, Math.floor(Math.log10(m)));
+      const n = m / p;
+      return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+    };
+    const max = niceMax(Math.max(0, ...vals.map(v => v.o)));
     const y = v => T + (H - T - B) * (1 - v / max);
     let g = '';
     for (let k = 0; k <= 4; k++) {
@@ -140,7 +149,35 @@ const View = (() => {
       (list.length ? `<ul class="rows">${list.map(rowHtml).join('')}</ul>` : '<p class="empty">Belum ada transaksi di tanggal ini.</p>');
   }
 
+  // Header ringkasan: sapaan sesuai jam, omzet hari ini, dan laba bulan ini.
+  function greeting() {
+    const h = new Date().getHours();
+    if (h < 11) return 'Selamat Pagi';
+    if (h < 15) return 'Selamat Siang';
+    if (h < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+  }
+
+  function renderHero() {
+    const t0 = iso(today), m = t0.slice(0, 7);
+    const hide = Model.ui.hideAmt;
+    const money = n => hide ? 'Rp ••••••' : fmt(n);
+    $('greet').textContent = greeting() + ', Zuno Kios';
+    $('stat-omzet').textContent = money(Model.sumFor(Model.forDay(t0)).omzet);
+    $('stat-laba').textContent = money(Model.sumFor(Model.forMonth(m)).laba);
+    const eye = $('eye');
+    eye.setAttribute('aria-pressed', String(hide));
+    eye.style.opacity = hide ? '.5' : '1';
+  }
+
+  let chartResizeBound = false;
+
   function renderAll() {
+    if (!chartResizeBound) {
+      chartResizeBound = true;
+      window.addEventListener('resize', () => { if (!$('v-ringkasan').hidden) renderChart(); });
+    }
+    renderHero();
     renderBanner();
     renderCards();
     renderChart();
@@ -220,7 +257,6 @@ const View = (() => {
   }
 
   function start() {
-    $('tgl-hari').textContent = today.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     setDefaults();
     renderAll();
   }

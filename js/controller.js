@@ -150,6 +150,12 @@ const Controller = (() => {
     if (e.target.closest('#next')) { Model.shiftCalMonth(1); View.renderCal(); return; }
     if (e.target.closest('#reset')) { onResetSample(); return; }
     if (e.target.closest('#logout')) { onLogout(); return; }
+    if (e.target.closest('#eye')) { Model.ui.hideAmt = !Model.ui.hideAmt; View.renderAll(); return; }
+    if (e.target.closest('#q-keluar')) {
+      document.getElementById('fj').value = 'pengeluaran';
+      View.showView('transaksi');
+      return;
+    }
 
     if (e.target.closest('#catat')) {
       View.setFormDate(Model.ui.calSel);

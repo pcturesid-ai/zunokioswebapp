@@ -33,7 +33,8 @@ const Model = (() => {
   // Keadaan kalender (bulan yang tampil dan tanggal yang dipilih).
   const ui = {
     calRef: new Date(today.getFullYear(), today.getMonth(), 1),
-    calSel: iso(today)
+    calSel: iso(today),
+    hideAmt: false
   };
 
   // ---- Sesi login ----

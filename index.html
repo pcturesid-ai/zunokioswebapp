@@ -274,6 +274,15 @@
             <p>Layanan yang dijual konter. Produk yang aktif muncul di form Transaksi.</p>
           </header>
 
+          <div class="panel">
+            <div class="panel-head"><h2>Operator</h2></div>
+            <form id="opform" class="oprow" novalidate>
+              <input name="nama" maxlength="30" placeholder="Tambah operator, mis. Indosat" aria-label="Nama operator">
+              <button class="btn" type="submit">Tambah</button>
+            </form>
+            <div class="oplist" id="oplist"></div>
+          </div>
+
           <form id="pform" class="panel form" novalidate>
             <h2 id="ptitle">Tambah produk</h2>
             <input type="hidden" name="pid">

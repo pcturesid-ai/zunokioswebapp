@@ -57,7 +57,7 @@ const Controller = (() => {
     if (inApp) return; // misalnya perpanjangan token: jangan reset form
     inApp = true;
     try {
-      await Promise.all([Model.load(), Model.loadProduk()]);
+      await Promise.all([Model.load(), Model.loadProduk(), Model.loadOperator()]);
     } catch (err) {
       View.toast('Gagal memuat data: ' + friendly(err));
     }
@@ -209,6 +209,49 @@ const Controller = (() => {
     View.toast('Produk tersimpan.');
   }
 
+  // Tambah operator dari dashboard. Nama yang sama tidak boleh dobel.
+  async function onAddOperator(e) {
+    e.preventDefault();
+    const input = e.target.querySelector('input[name=nama]');
+    const nama = String(input.value || '').trim();
+    if (!nama) { View.toast('Tulis nama operator dulu.'); return; }
+    try {
+      await Model.addOperator(nama);
+      input.value = '';
+      View.renderAll();
+      View.toast(`Operator ${nama} ditambahkan.`);
+    } catch (err) {
+      View.toast(err && err.code === '23505' ? `Operator ${nama} sudah ada.` : 'Gagal menambah operator: ' + friendly(err));
+    }
+  }
+
+  async function onRemoveOperator(id) {
+    const op = Model.allOperator().find(o => String(o.id) === String(id));
+    if (!op) return;
+    if (!confirm(`Hapus operator "${op.nama}"? Produk yang memakainya tetap ada, operatornya dikosongkan.`)) return;
+    try {
+      await Model.removeOperator(op.id);
+      View.renderAll();
+      View.toast(`Operator ${op.nama} dihapus.`);
+    } catch (err) {
+      View.toast('Gagal menghapus operator: ' + friendly(err));
+    }
+  }
+
+  async function onDeleteProduk(id) {
+    const p = Model.allProduk().find(x => String(x.id) === String(id));
+    if (!p) return;
+    if (!confirm(`Hapus produk "${p.nama}"? Riwayat transaksi tidak ikut terhapus.`)) return;
+    try {
+      await Model.deleteProduk(p.id);
+      View.resetProdukForm();
+      View.renderAll();
+      View.toast('Produk dihapus.');
+    } catch (err) {
+      View.toast('Gagal menghapus produk: ' + friendly(err));
+    }
+  }
+
   async function onToggleProduk(id) {
     const p = Model.allProduk().find(x => x.id === id);
     if (!p) return;
@@ -309,6 +352,10 @@ const Controller = (() => {
     if (lop) { View.setLFilter({ op: lop.dataset.lop }); return; }
     const chip = e.target.closest('[data-chip]');
     if (chip) { View.setKFilter({ chip: chip.dataset.chip }); return; }
+    const opdel = e.target.closest('[data-op-del]');
+    if (opdel) { onRemoveOperator(opdel.dataset.opDel); return; }
+    const hapusProduk = e.target.closest('[data-hapus-produk]');
+    if (hapusProduk) { onDeleteProduk(hapusProduk.dataset.hapusProduk); return; }
     const tg = e.target.closest('[data-toggle]');
     if (tg) { onToggleProduk(Number(tg.dataset.toggle)); return; }
     if (e.target.closest('#pbatal')) { View.resetProdukForm(); return; }
@@ -353,6 +400,7 @@ const Controller = (() => {
     document.getElementById('pksort').addEventListener('change', e => View.setPFilter({ sort: e.target.value }));
     form.addEventListener('submit', onSubmit);
     document.getElementById('pform').addEventListener('submit', onSaveProduk);
+    document.getElementById('opform').addEventListener('submit', onAddOperator);
     document.getElementById('q').addEventListener('input', () => View.renderList());
     document.getElementById('fj').addEventListener('change', () => View.renderList());
     document.getElementById('fd').addEventListener('change', () => View.renderList());

@@ -66,6 +66,7 @@ const Model = (() => {
     if (error) throw error;
     data = [];
     produk = [];
+    operators = [];
   }
 
   // ---- Data transaksi ----
@@ -108,6 +109,40 @@ const Model = (() => {
   }
   function allProduk() { return produk; }
   function produkAktif() { return produk.filter(p => p.aktif); }
+
+  // Hapus satu produk. Riwayat transaksi tidak ikut terhapus (transaksi menyimpan namanya sendiri).
+  async function deleteProduk(id) {
+    const { error } = await sb.from('produk').delete().eq('id', id);
+    if (error) throw error;
+    produk = produk.filter(p => p.id !== id);
+  }
+
+  // ---- Data operator (diisi manual dari dashboard, tidak ada daftar bawaan) ----
+  let operators = [];
+  async function loadOperator() {
+    const { data: rows, error } = await sb.from('operator').select('id,nama').order('nama', { ascending: true });
+    if (error) throw error;
+    operators = rows;
+    return operators;
+  }
+  function allOperator() { return operators; }
+  async function addOperator(nama) {
+    const { data: row, error } = await sb.from('operator').insert({ nama }).select('id,nama').single();
+    if (error) throw error;
+    operators = [...operators, row].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    return row;
+  }
+  // Hapus operator dari daftar. Produk yang memakainya tetap ada, operatornya dikosongkan.
+  async function removeOperator(id) {
+    const op = operators.find(o => o.id === id);
+    if (!op) return;
+    const { error: e1 } = await sb.from('produk').update({ operator: null }).eq('operator', op.nama);
+    if (e1) throw e1;
+    const { error: e2 } = await sb.from('operator').delete().eq('id', id);
+    if (e2) throw e2;
+    operators = operators.filter(o => o.id !== id);
+    produk = produk.map(p => p.operator === op.nama ? { ...p, operator: null } : p);
+  }
 
   // Tambah (tanpa id) atau ubah (dengan id) satu produk.
   async function saveProduk({ id, nama, kategori, operator, sub, harga_jual, modal, aktif }) {
@@ -177,7 +212,8 @@ const Model = (() => {
     ui, connect,
     getSession, onAuthChange, signIn, signUp, signOut,
     load, add, removeById, restore, removeSample,
-    loadProduk, allProduk, produkAktif, saveProduk,
+    loadProduk, allProduk, produkAktif, saveProduk, deleteProduk,
+    loadOperator, allOperator, addOperator, removeOperator,
     all, hasSample, forDay, forMonth, recent, sumFor, setCalSel, shiftCalMonth
   };
 })();

@@ -307,23 +307,29 @@ const View = (() => {
     ].filter(Boolean).join('\n');
   }
 
+  // Daftar operator milik pengguna, dengan tombol hapus.
+  function renderOperatorList() {
+    const ops = Model.allOperator();
+    $('oplist').innerHTML = ops.length
+      ? ops.map(o => `<span class="opchip">${esc(o.nama)}<button type="button" data-op-del="${o.id}" aria-label="Hapus ${esc(o.nama)}">×</button></span>`).join('')
+      : '<p class="empty">Belum ada operator. Tambah di atas.</p>';
+  }
+
   function setLFilter(patch) {
     Object.assign(lFilter, patch);
     renderLayanan();
   }
 
-  // Operator yang sering dipakai, ditambah yang sudah ada di daftar produk.
-  const OPERATOR_UMUM = ['Telkomsel', 'XL', 'Axis', 'Indosat', 'Tri', 'Smartfren', 'By.U'];
+  // Saran isian hanya dari data sendiri: operator yang dibuat di dashboard dan yang dipakai produk.
   function fillOperatorList() {
-    const ops = new Set([...OPERATOR_UMUM, ...Model.allProduk().map(p => p.operator).filter(Boolean)]);
+    const ops = new Set([...Model.allOperator().map(o => o.nama), ...Model.allProduk().map(p => p.operator).filter(Boolean)]);
     $('operators').innerHTML = [...ops].sort((a, b) => a.localeCompare(b, 'id'))
       .map(o => `<option value="${esc(o)}"></option>`).join('');
   }
 
-  // Kategori paket yang sering dipakai, ditambah yang sudah ada di daftar produk.
-  const SUB_UMUM = ['Freedom Internet', 'Indosat Data', 'Mini Freedom', 'Isi Ulang Kuota', 'Voucher Data'];
+  // Saran kategori paket hanya dari data produk.
   function fillSubList() {
-    const subs = new Set([...SUB_UMUM, ...Model.allProduk().map(p => p.sub).filter(Boolean)]);
+    const subs = new Set(Model.allProduk().map(p => p.sub).filter(Boolean));
     $('subs').innerHTML = [...subs].sort((a, b) => a.localeCompare(b, 'id'))
       .map(s => `<option value="${esc(s)}"></option>`).join('');
   }
@@ -353,6 +359,7 @@ const View = (() => {
     renderDetail();
     fillOperatorList();
     fillSubList();
+    renderOperatorList();
   }
 
   function showView(name) {
@@ -467,6 +474,7 @@ const View = (() => {
           </div>
           <button class="btn ghost" type="button" data-edit="${p.id}">Ubah</button>
           <button class="btn ghost" type="button" data-toggle="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+          <button class="btn ghost" type="button" data-hapus-produk="${p.id}">Hapus</button>
         </li>`).join('')}</ul>`
       : Model.allProduk().length
         ? '<p class="empty">Tidak ada produk yang cocok.</p>'

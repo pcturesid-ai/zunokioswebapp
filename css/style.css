@@ -180,6 +180,11 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 .akun-keluar{width:100%;margin-top:4px;background:var(--surface);color:var(--bad);border:1px solid var(--line)}
 
 /* Riwayat yang bisa dibuka */
+.oprow{display:flex;gap:8px}
+.oprow input{flex:1;min-width:0}
+.oplist{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.opchip{display:inline-flex;align-items:center;gap:6px;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 12px;font-weight:600}
+.opchip button{appearance:none;border:0;background:var(--accent-soft);color:var(--bad);width:24px;height:24px;border-radius:50%;cursor:pointer;font:700 16px/1 var(--sans);padding:0}
 .sub-h{margin:8px 0 0;font:800 12px var(--sans);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .row-link{cursor:pointer;border-radius:12px}
 .row-link:focus-visible{outline:3px solid var(--brand);outline-offset:2px}

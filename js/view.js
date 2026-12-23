@@ -182,6 +182,42 @@ const View = (() => {
     eye.style.opacity = hide ? '.5' : '1';
   }
 
+  // ---- Beranda: grid layanan seperti menu Best Seller ----
+  function renderGrid() {
+    $('grid-layanan').innerHTML = LAYANAN.map(([nama]) =>
+      `<button type="button" class="lay" data-svc="${esc(nama)}">${imgHtml(nama)}<span>${esc(nama)}</span></button>`
+    ).join('');
+  }
+
+  // ---- Halaman layanan: header, kolom nomor tujuan, dan produk jenis itu ----
+  let curSvc = null;
+
+  function openLayanan(nama) {
+    curSvc = nama;
+    $('lnomor').value = '';
+    showView('layanan');
+  }
+
+  function renderLayanan() {
+    if (!curSvc || $('v-layanan').hidden) return;
+    const ico = $('lhead-ico');
+    const f = ICON[curSvc];
+    ico.hidden = !f;
+    if (f) ico.src = `assets/icons/${f}.png`;
+    $('lhead-nama').textContent = curSvc;
+    const list = sortProduk(Model.produkAktif().filter(p => p.kategori === curSvc), 'murah');
+    $('llist').innerHTML = list.length
+      ? list.map(p => `<button type="button" class="prod prod-btn" data-sale="${p.id}">
+          <span class="prod-txt"><span class="prod-n">${esc(p.nama)}</span><small>Ketuk untuk mencatat penjualan</small></span>
+          <span class="prod-p">${fmt(p.harga_jual)}</span>
+        </button>`).join('')
+      : `<p class="empty">Belum ada produk ${esc(curSvc)}. Tambah di menu Produk.</p>`;
+  }
+
+  function setEmail(email) {
+    $('aemail').textContent = email || '-';
+  }
+
   let chartResizeBound = false;
 
   function renderAll() {
@@ -191,18 +227,22 @@ const View = (() => {
     }
     renderHero();
     renderBanner();
+    renderGrid();
     renderCards();
     renderChart();
     renderRecent();
     renderList();
     renderCal();
     renderProdukList();
+    renderLayanan();
   }
 
   function showView(name) {
     document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== 'v-' + name; });
+    // Halaman layanan adalah turunan Beranda, jadi menu Beranda tetap menyala.
+    const navName = name === 'layanan' ? 'ringkasan' : name;
     document.querySelectorAll('.nav-btn').forEach(b => {
-      const on = b.dataset.view === name;
+      const on = b.dataset.view === navName;
       b.classList.toggle('is-on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -401,6 +441,7 @@ const View = (() => {
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
     syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk, setKFilter, setPFilter,
     renderProdukList, fillProdukForm, resetProdukForm, setProdukError,
+    openLayanan, setEmail,
     showError, clearError, toast,
     showLogin, showApp, setLoginError
   };

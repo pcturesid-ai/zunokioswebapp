@@ -134,6 +134,27 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 .prod-p{font-weight:800;color:var(--brand);white-space:nowrap;font-variant-numeric:tabular-nums}
 .check input{width:18px;height:18px}
 
+/* Grid layanan di Beranda */
+.lay-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
+.lay{appearance:none;border:0;background:none;color:var(--fg);font:600 12px var(--sans);display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:0;min-width:0;border-radius:12px}
+.lay img{width:56px;height:56px;object-fit:contain;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:6px}
+.lay span{text-align:center;line-height:1.25;overflow-wrap:anywhere}
+.lay:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media (min-width:821px){.lay-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+
+/* Halaman layanan */
+#v-layanan .btn.ghost{justify-self:start}
+.lhead{display:flex;gap:14px;align-items:center}
+.lhead img{width:64px;height:64px;object-fit:contain;background:var(--field);border-radius:16px;padding:6px;flex:none}
+.lhead[hidden],.lhead img[hidden]{display:none}
+.lhead-t{margin:0;font:800 22px var(--sans)}
+.lhead small{color:var(--muted)}
+.lnomor{display:grid;gap:6px}
+.lnomor span{font-size:13px;color:var(--muted);font-weight:600}
+.prod-btn{width:100%;text-align:left;font:inherit;color:inherit}
+.prod-btn .prod-txt{flex:1}
+.akun-email{margin:0 0 12px;font-weight:700;overflow-wrap:anywhere}
+
 .err{margin:0;color:var(--bad);font-weight:600;font-size:13px}
 .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .btn{appearance:none;border:0;background:var(--brand);color:var(--on-brand);font:700 14px var(--text);padding:11px 18px;border-radius:10px;cursor:pointer}

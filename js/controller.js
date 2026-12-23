@@ -53,6 +53,7 @@ const Controller = (() => {
       View.showLogin();
       return;
     }
+    View.setEmail(session.user && session.user.email);
     if (inApp) return; // misalnya perpanjangan token: jangan reset form
     inApp = true;
     try {
@@ -100,6 +101,39 @@ const Controller = (() => {
     } catch (err) {
       View.toast('Gagal keluar: ' + friendly(err));
     }
+  }
+
+  // Ketuk produk di halaman layanan: langsung dicatat sebagai penjualan hari ini.
+  // Nomor tujuan (kalau diisi) ikut dicatat di keterangan. Bisa dibatalkan lewat notifikasi.
+  async function onQuickSale(id) {
+    const p = Model.allProduk().find(x => String(x.id) === String(id));
+    if (!p) return;
+    const nomor = (document.getElementById('lnomor').value || '').trim();
+    const entry = {
+      tgl: Model.iso(Model.today),
+      jenis: 'penjualan',
+      kategori: p.kategori,
+      ket: [p.nama, nomor].filter(Boolean).join(' · '),
+      harga: p.harga_jual,
+      modal: p.modal
+    };
+    let row;
+    try {
+      row = await Model.add(entry);
+    } catch (err) {
+      View.toast('Gagal mencatat: ' + friendly(err));
+      return;
+    }
+    document.getElementById('lnomor').value = '';
+    View.renderAll();
+    View.toast(`${p.nama} tercatat.`, async () => {
+      try {
+        await Model.removeById(row.id);
+        View.renderAll();
+      } catch (err) {
+        View.toast('Gagal membatalkan: ' + friendly(err));
+      }
+    });
   }
 
   async function onSubmit(e) {
@@ -222,6 +256,11 @@ const Controller = (() => {
     const nav = e.target.closest('[data-view],[data-goto]');
     if (nav) { View.showView(nav.dataset.view || nav.dataset.goto); return; }
 
+    const svc = e.target.closest('[data-svc]');
+    if (svc) { View.openLayanan(svc.dataset.svc); return; }
+    const sale = e.target.closest('[data-sale]');
+    if (sale) { onQuickSale(sale.dataset.sale); return; }
+
     const del = e.target.closest('[data-del]');
     if (del) { onDelete(Number(del.dataset.del)); return; }
 
@@ -243,7 +282,7 @@ const Controller = (() => {
     if (e.target.closest('#prev')) { Model.shiftCalMonth(-1); View.renderCal(); return; }
     if (e.target.closest('#next')) { Model.shiftCalMonth(1); View.renderCal(); return; }
     if (e.target.closest('#reset')) { onResetSample(); return; }
-    if (e.target.closest('#logout')) { onLogout(); return; }
+    if (e.target.closest('#alogout')) { onLogout(); return; }
     if (e.target.closest('#eye')) { Model.ui.hideAmt = !Model.ui.hideAmt; View.renderAll(); return; }
     if (e.target.closest('#q-keluar')) {
       document.getElementById('fj').value = 'pengeluaran';

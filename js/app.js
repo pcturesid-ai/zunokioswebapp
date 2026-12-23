@@ -46,8 +46,9 @@ Controller.init();
 loadSupabase()
   .then(() => {
     if (!Model.connect()) throw new Error('Layanan login belum siap. Muat ulang halaman.');
-    // Jika server tidak menjawab dalam 10 detik, jangan biarkan layar memuat terus.
-    timer = setTimeout(() => fail('Belum bisa terhubung ke server. Periksa koneksi internet, lalu muat ulang halaman.'), 10000);
+    // Jika pemeriksaan sesi belum selesai dalam 10 detik, tampilkan form login saja.
+    // Form tetap bisa dipakai; kalau sesi ternyata ada, aplikasi tampil begitu selesai.
+    timer = setTimeout(() => View.showLogin(), 10000);
     Model.onAuthChange(session => { clearTimeout(timer); Controller.onSession(session); });
     return Model.getSession().then(session => { clearTimeout(timer); return Controller.onSession(session); });
   })

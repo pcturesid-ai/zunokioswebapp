@@ -3,6 +3,11 @@
 // dan batas waktu; kalau tetap gagal, layar login menampilkan pesannya.
 // Layar tidak boleh kosong.
 
+// Daftarkan service worker (agar bisa di-install sebagai aplikasi tanpa bar alamat).
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
 const SUPABASE_SOURCES = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',

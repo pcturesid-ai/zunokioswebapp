@@ -361,6 +361,7 @@ const Controller = (() => {
     const tg = e.target.closest('[data-toggle]');
     if (tg) { onToggleProduk(Number(tg.dataset.toggle)); return; }
     if (e.target.closest('#pbatal')) { View.resetProdukForm(); return; }
+    if (e.target.closest('#ptambah')) { View.openProdukForm(); return; }
 
     const day = e.target.closest('[data-day]');
     if (day) { Model.setCalSel(day.dataset.day); View.renderCal(); return; }

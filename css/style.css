@@ -180,6 +180,15 @@ input,select{color:var(--fg);background:var(--field);border:1px solid var(--line
 .akun-keluar{width:100%;margin-top:4px;background:var(--surface);color:var(--bad);border:1px solid var(--line)}
 
 /* Riwayat yang bisa dibuka */
+/* Bagian yang bisa dilipat: supaya layar tidak penuh sekaligus */
+details.more{border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--surface)}
+details.more > summary{cursor:pointer;font:700 14px var(--sans);color:var(--brand);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details.more > summary::after{content:"＋";font-weight:800;color:var(--brand)}
+details.more[open] > summary::after{content:"－"}
+details.more[open] > summary{margin-bottom:12px}
+details.more > summary::-webkit-details-marker{display:none}
+details.more > :not(summary){margin-top:0}
+
 /* Baris menu bertingkat di halaman layanan */
 .mrow{appearance:none;border:0;border-top:1px solid var(--line);background:none;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:14px 4px;text-align:left;font:inherit;color:var(--fg);cursor:pointer}
 .mrow:first-child{border-top:0}

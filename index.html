@@ -132,16 +132,18 @@
           </header>
 
           <form id="form" class="panel form" novalidate>
-            <h2>Tambah transaksi</h2>
             <div class="seg" role="group" aria-label="Jenis transaksi">
               <label><input type="radio" name="jenis" value="penjualan" checked><span>Penjualan</span></label>
               <label><input type="radio" name="jenis" value="pengeluaran"><span>Pengeluaran</span></label>
             </div>
-            <div class="grid2">
-              <label><span>Tanggal</span><input type="date" name="tgl" required></label>
-              <label><span>Keterangan</span><input name="ket" maxlength="80" placeholder="mis. Telkomsel 50rb"></label>
-            </div>
             <div id="kat" role="group" aria-label="Kategori"></div>
+            <details class="more">
+              <summary>Tanggal dan catatan</summary>
+              <div class="grid2">
+                <label><span>Tanggal</span><input type="date" name="tgl" required></label>
+                <label><span>Keterangan</span><input name="ket" maxlength="80" placeholder="mis. Telkomsel 50rb"></label>
+              </div>
+            </details>
             <div class="grid2">
               <label id="lbl-harga"><span>Harga jual</span><input type="number" name="harga" min="0" step="500" inputmode="numeric" required></label>
               <label id="lbl-modal"><span>Modal</span><input type="number" name="modal" min="0" step="500" inputmode="numeric"></label>
@@ -154,9 +156,11 @@
 
           <div class="panel">
             <div class="panel-head">
-              <h2>Daftar transaksi</h2>
+              <h2>Riwayat</h2>
               <button class="btn ghost" id="reset" hidden>Hapus data contoh</button>
             </div>
+            <details class="more">
+            <summary>Cari dan filter</summary>
             <div class="filters">
               <input type="search" id="q" placeholder="Cari kategori atau keterangan" aria-label="Cari transaksi">
               <select id="fj" aria-label="Filter jenis">
@@ -166,6 +170,7 @@
               </select>
               <input type="date" id="fd" aria-label="Filter tanggal">
             </div>
+            </details>
             <div id="list"></div>
             <div class="sumbar" id="sumbar"></div>
           </div>
@@ -273,16 +278,7 @@
             <p>Layanan yang dijual konter. Produk yang aktif muncul di form Transaksi.</p>
           </header>
 
-          <div class="panel">
-            <div class="panel-head"><h2>Operator</h2></div>
-            <form id="opform" class="oprow" novalidate>
-              <input name="nama" maxlength="30" placeholder="Tambah operator, mis. Indosat" aria-label="Nama operator">
-              <button class="btn" type="submit">Tambah</button>
-            </form>
-            <div class="oplist" id="oplist"></div>
-          </div>
-
-          <form id="pform" class="panel form" novalidate>
+          <form id="pform" class="panel form" novalidate hidden>
             <h2 id="ptitle">Tambah produk</h2>
             <input type="hidden" name="pid">
             <div class="grid2">
@@ -310,10 +306,22 @@
           </form>
 
           <div class="panel">
-            <div class="panel-head"><h2>Daftar produk</h2></div>
+            <div class="panel-head">
+              <h2>Daftar produk</h2>
+              <button class="btn" type="button" id="ptambah">+ Tambah produk</button>
+            </div>
             <div class="kbar"><input type="search" id="pksearch" placeholder="Cari produk" aria-label="Cari produk"><select id="pksort" aria-label="Urutkan"><option value="nama">Nama</option><option value="murah">Termurah</option><option value="mahal">Termahal</option></select></div>
             <div id="plist"></div>
           </div>
+
+          <details class="more">
+            <summary><span>Operator (<span id="opcount">0</span>)</span></summary>
+            <form id="opform" class="oprow" novalidate>
+              <input name="nama" maxlength="30" placeholder="Tambah operator, mis. Indosat" aria-label="Nama operator">
+              <button class="btn" type="submit">Tambah</button>
+            </form>
+            <div class="oplist" id="oplist"></div>
+          </details>
         </div>
       </section>
 

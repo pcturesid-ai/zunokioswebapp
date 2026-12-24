@@ -334,6 +334,7 @@ const View = (() => {
   // Daftar operator milik pengguna, dengan tombol hapus.
   function renderOperatorList() {
     const ops = Model.allOperator();
+    $('opcount').textContent = ops.length;
     $('oplist').innerHTML = ops.length
       ? ops.map(o => `<span class="opchip">${esc(o.nama)}<button type="button" data-op-del="${o.id}" aria-label="Hapus ${esc(o.nama)}">×</button></span>`).join('')
       : '<p class="empty">Belum ada operator. Tambah di atas.</p>';
@@ -508,6 +509,8 @@ const View = (() => {
 
   function fillProdukForm(p) {
     const f = $('pform');
+    f.hidden = false;
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
     f.pid.value = p.id;
     f.nama.value = p.nama;
     f.kategori.value = p.kategori;
@@ -522,6 +525,7 @@ const View = (() => {
     f.nama.focus();
   }
 
+  // Form produk hanya tampil saat Tambah atau Ubah ditekan, supaya daftar tidak tertutup.
   function resetProdukForm() {
     const f = $('pform');
     f.reset();
@@ -529,6 +533,15 @@ const View = (() => {
     f.aktif.checked = true;
     $('ptitle').textContent = 'Tambah produk';
     setProdukError('');
+    f.hidden = true;
+  }
+
+  function openProdukForm() {
+    resetProdukForm();
+    const f = $('pform');
+    f.hidden = false;
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    f.nama.focus({ preventScroll: true });
   }
 
   function setProdukError(msg) {
@@ -595,7 +608,7 @@ const View = (() => {
     start, renderAll, renderList, renderCal, renderCalDetail, showView,
     syncJenis, setDefaults, setFormDate, focusKet, fillFromProduk, setKFilter, setPFilter,
     renderProdukList, fillProdukForm, resetProdukForm, setProdukError,
-    openLayanan, setEmail, openDetail, detailId, detailText, setLFilter, lGo, lBack,
+    openLayanan, setEmail, openDetail, detailId, detailText, setLFilter, lGo, lBack, openProdukForm,
     showError, clearError, toast,
     showLogin, showApp, setLoginError
   };

@@ -352,9 +352,10 @@ const View = (() => {
   function renderLayananList() {
     const list = Model.allLayanan();
     $('lycount').textContent = list.length;
-    $('lylist').innerHTML = list.length
+    $('lylist').innerHTML = (list.length
       ? list.map(l => `<span class="opchip">${esc(l.nama)}<button type="button" data-ly-del="${l.id}" aria-label="Hapus ${esc(l.nama)}">×</button></span>`).join('')
-      : '<p class="empty">Belum ada layanan.</p><button type="button" class="btn" id="lyseed">Isi layanan standar</button>';
+      : '<p class="empty">Belum ada layanan.</p>')
+      + '<button type="button" class="btn" id="lyseed" style="width:100%;margin-top:12px">Isi layanan standar (yang belum ada)</button>';
   }
 
   function setLFilter(patch) {

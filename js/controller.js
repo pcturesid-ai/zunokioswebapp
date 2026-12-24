@@ -57,7 +57,7 @@ const Controller = (() => {
     if (inApp) return; // misalnya perpanjangan token: jangan reset form
     inApp = true;
     try {
-      await Promise.all([Model.load(), Model.loadProduk(), Model.loadOperator()]);
+      await Promise.all([Model.load(), Model.loadProduk(), Model.loadOperator(), Model.loadLayanan()]);
     } catch (err) {
       View.toast('Gagal memuat data: ' + friendly(err));
     }
@@ -226,6 +226,45 @@ const Controller = (() => {
     }
   }
 
+  // Tambah layanan dari dashboard. Nama yang sama tidak boleh dobel.
+  async function onAddLayanan(e) {
+    e.preventDefault();
+    const input = e.target.querySelector('input[name=nama]');
+    const nama = String(input.value || '').trim();
+    if (!nama) { View.toast('Tulis nama layanan dulu.'); return; }
+    try {
+      await Model.addLayanan(nama);
+      input.value = '';
+      View.renderAll();
+      View.toast(`Layanan ${nama} ditambahkan.`);
+    } catch (err) {
+      View.toast(err && err.code === '23505' ? `Layanan ${nama} sudah ada.` : 'Gagal menambah layanan: ' + friendly(err));
+    }
+  }
+
+  async function onRemoveLayanan(id) {
+    const l = Model.allLayanan().find(x => String(x.id) === String(id));
+    if (!l) return;
+    if (!confirm(`Hapus layanan "${l.nama}" dari beranda? Produk di layanan ini tetap ada.`)) return;
+    try {
+      await Model.removeLayanan(l.id);
+      View.renderAll();
+      View.toast(`Layanan ${l.nama} dihapus.`);
+    } catch (err) {
+      View.toast('Gagal menghapus layanan: ' + friendly(err));
+    }
+  }
+
+  async function onSeedLayanan() {
+    try {
+      await Model.seedLayanan();
+      View.renderAll();
+      View.toast('Layanan standar sudah diisi.');
+    } catch (err) {
+      View.toast('Gagal mengisi layanan: ' + friendly(err));
+    }
+  }
+
   async function onRemoveOperator(id) {
     const op = Model.allOperator().find(o => String(o.id) === String(id));
     if (!op) return;
@@ -354,6 +393,9 @@ const Controller = (() => {
     if (lgo) { View.lGo(lgo.dataset.lgo); return; }
     const chip = e.target.closest('[data-chip]');
     if (chip) { View.setKFilter({ chip: chip.dataset.chip }); return; }
+    const lydel = e.target.closest('[data-ly-del]');
+    if (lydel) { onRemoveLayanan(lydel.dataset.lyDel); return; }
+    if (e.target.closest('#lyseed')) { onSeedLayanan(); return; }
     const opdel = e.target.closest('[data-op-del]');
     if (opdel) { onRemoveOperator(opdel.dataset.opDel); return; }
     const hapusProduk = e.target.closest('[data-hapus-produk]');
@@ -404,6 +446,7 @@ const Controller = (() => {
     form.addEventListener('submit', onSubmit);
     document.getElementById('pform').addEventListener('submit', onSaveProduk);
     document.getElementById('opform').addEventListener('submit', onAddOperator);
+    document.getElementById('lyform').addEventListener('submit', onAddLayanan);
     document.getElementById('q').addEventListener('input', () => View.renderList());
     document.getElementById('fj').addEventListener('change', () => View.renderList());
     document.getElementById('fd').addEventListener('change', () => View.renderList());

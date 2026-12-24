@@ -184,9 +184,12 @@ const View = (() => {
 
   // ---- Beranda: grid layanan seperti menu Best Seller ----
   function renderGrid() {
-    $('grid-layanan').innerHTML = LAYANAN.map(([nama]) =>
-      `<button type="button" class="lay" data-svc="${esc(nama)}">${imgHtml(nama)}<span>${esc(nama)}</span></button>`
-    ).join('');
+    const list = Model.allLayanan();
+    $('grid-layanan').innerHTML = list.length
+      ? list.map(({ nama }) =>
+        `<button type="button" class="lay" data-svc="${esc(nama)}">${layIco(nama)}<span>${esc(nama)}</span></button>`
+      ).join('')
+      : '<p class="empty lay-kosong">Belum ada layanan. Tambah di Produk › Layanan.</p>';
   }
 
   // ---- Halaman layanan: header, kolom nomor tujuan, dan produk jenis itu ----
@@ -340,6 +343,20 @@ const View = (() => {
       : '<p class="empty">Belum ada operator. Tambah di atas.</p>';
   }
 
+  // Ikon layanan: gambar bawaan kalau ada, kalau tidak huruf pertama namanya.
+  function layIco(nama) {
+    return imgHtml(nama) || `<span class="lay-init" aria-hidden="true">${esc(nama.charAt(0).toUpperCase())}</span>`;
+  }
+
+  // Daftar layanan di panel Produk › Layanan.
+  function renderLayananList() {
+    const list = Model.allLayanan();
+    $('lycount').textContent = list.length;
+    $('lylist').innerHTML = list.length
+      ? list.map(l => `<span class="opchip">${esc(l.nama)}<button type="button" data-ly-del="${l.id}" aria-label="Hapus ${esc(l.nama)}">×</button></span>`).join('')
+      : '<p class="empty">Belum ada layanan.</p><button type="button" class="btn" id="lyseed">Isi layanan standar</button>';
+  }
+
   function setLFilter(patch) {
     Object.assign(lFilter, patch);
     renderLayanan();
@@ -385,7 +402,9 @@ const View = (() => {
     fillOperatorList();
     fillSubList();
     renderOperatorList();
+    renderLayananList();
     fillSubmenuList();
+    fillJenisOptions();
   }
 
   function showView(name) {
@@ -482,7 +501,7 @@ const View = (() => {
 
   // Pilihan jenis layanan di form produk diisi dari daftar layanan yang punya ikon.
   function fillJenisOptions() {
-    $('pkat').innerHTML = LAYANAN.map(([nama]) => `<option>${esc(nama)}</option>`).join('');
+    $('pkat').innerHTML = Model.allLayanan().map(({ nama }) => `<option>${esc(nama)}</option>`).join('');
   }
 
   function renderProdukList() {

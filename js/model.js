@@ -67,6 +67,7 @@ const Model = (() => {
     data = [];
     produk = [];
     operators = [];
+    layanan = [];
   }
 
   // ---- Data transaksi ----
@@ -144,6 +145,39 @@ const Model = (() => {
     produk = produk.map(p => p.operator === op.nama ? { ...p, operator: null } : p);
   }
 
+  // ---- Data layanan (diisi manual dari dashboard). Daftar standar hanya masuk kalau tombol "Isi layanan standar" ditekan. ----
+  let layanan = [];
+  async function loadLayanan() {
+    const { data: rows, error } = await sb.from('layanan').select('id,nama')
+      .order('created_at', { ascending: true }).order('id', { ascending: true });
+    if (error) throw error;
+    layanan = rows;
+    return layanan;
+  }
+  function allLayanan() { return layanan; }
+  async function addLayanan(nama) {
+    const { data: row, error } = await sb.from('layanan').insert({ nama }).select('id,nama').single();
+    if (error) throw error;
+    layanan = [...layanan, row];
+    return row;
+  }
+  // Hapus layanan dari beranda. Produk di layanan itu tetap ada.
+  async function removeLayanan(id) {
+    const { error } = await sb.from('layanan').delete().eq('id', id);
+    if (error) throw error;
+    layanan = layanan.filter(l => l.id !== id);
+  }
+  // Isi dengan layanan standar, hanya yang belum ada.
+  async function seedLayanan() {
+    const ada = new Set(layanan.map(l => l.nama));
+    const rows = LAYANAN.filter(([nama]) => !ada.has(nama)).map(([nama]) => ({ nama }));
+    if (rows.length) {
+      const { error } = await sb.from('layanan').insert(rows);
+      if (error) throw error;
+    }
+    return loadLayanan();
+  }
+
   // Tambah (tanpa id) atau ubah (dengan id) satu produk.
   async function saveProduk({ id, nama, kategori, operator, sub, submenu, harga_jual, modal, aktif }) {
     const payload = { nama, kategori, operator: operator || null, sub: sub || null, submenu: submenu || null, harga_jual, modal, aktif };
@@ -214,6 +248,7 @@ const Model = (() => {
     load, add, removeById, restore, removeSample,
     loadProduk, allProduk, produkAktif, saveProduk, deleteProduk,
     loadOperator, allOperator, addOperator, removeOperator,
+    loadLayanan, allLayanan, addLayanan, removeLayanan, seedLayanan,
     all, hasSample, forDay, forMonth, recent, sumFor, setCalSel, shiftCalMonth
   };
 })();

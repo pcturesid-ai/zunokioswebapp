@@ -516,7 +516,7 @@ const View = (() => {
           ${iconHtml(p.kategori)}
           <div class="row-main">
             <p class="row-t">${esc(p.nama)}${p.aktif ? '' : '<span class="tag">nonaktif</span>'}</p>
-            <p class="row-s">${esc(p.kategori)}${p.operator ? ' · ' + esc(p.operator) : ''}${p.sub ? ' · ' + esc(p.sub) : ''}${p.submenu ? ' · ' + esc(p.submenu) : ''} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
+            <p class="row-s">${esc(p.kategori)}${p.operator ? ' · ' + esc(p.operator) : ''}${p.sub ? ' · ' + esc(p.sub) : ''}${p.submenu ? ' · ' + esc(p.submenu) : ''}${p.kode_produk ? ' · kode ' + esc(p.kode_produk) : ''} · jual ${fmt(p.harga_jual)} · modal ${fmt(p.modal)} · laba ${fmt(p.harga_jual - p.modal)}</p>
           </div>
           <button class="btn ghost" type="button" data-edit="${p.id}">Ubah</button>
           <button class="btn ghost" type="button" data-toggle="${p.id}">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -540,6 +540,13 @@ const View = (() => {
     f.harga_jual.value = p.harga_jual;
     f.modal.value = p.modal;
     f.aktif.checked = p.aktif;
+    f.kode_produk.value = p.kode_produk || '';
+    f.kode_vendor.value = p.kode_vendor || '';
+    f.harga_vendor.value = p.harga_vendor ?? '';
+    f.markup.value = p.markup ?? '';
+    if (p.kode_produk || p.kode_vendor || p.harga_vendor != null || p.markup != null) {
+      f.querySelector('details.more').open = true;
+    }
     $('ptitle').textContent = 'Ubah produk';
     setProdukError('');
     f.nama.focus();

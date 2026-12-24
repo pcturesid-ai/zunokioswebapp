@@ -297,6 +297,15 @@
               <label><span>Harga jual</span><input type="number" name="harga_jual" min="1" step="500" inputmode="numeric"></label>
               <label><span>Modal</span><input type="number" name="modal" min="0" step="500" inputmode="numeric"></label>
             </div>
+            <details class="more">
+              <summary><span>Data vendor (opsional)</span></summary>
+              <div class="grid2">
+                <label><span>Kode produk</span><input name="kode_produk" maxlength="30" placeholder="mis. TSELCEK"></label>
+                <label><span>Kode vendor</span><input name="kode_vendor" maxlength="30" placeholder="kode di vendor"></label>
+                <label><span>Harga vendor</span><input type="number" name="harga_vendor" min="0" step="500" inputmode="numeric"></label>
+                <label><span>Markup</span><input type="number" name="markup" min="0" step="500" inputmode="numeric"></label>
+              </div>
+            </details>
             <label class="check"><input type="checkbox" name="aktif" checked><span>Aktif, muncul di form Transaksi</span></label>
             <p class="err" id="perr" hidden></p>
             <div class="actions">

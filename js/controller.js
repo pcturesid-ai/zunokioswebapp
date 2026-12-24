@@ -195,7 +195,11 @@ const Controller = (() => {
       submenu: String(f.get('submenu') || '').trim(),
       harga_jual: Number(f.get('harga_jual')),
       modal: Number(f.get('modal') || 0),
-      aktif: f.get('aktif') === 'on'
+      aktif: f.get('aktif') === 'on',
+      kode_produk: String(f.get('kode_produk') || '').trim(),
+      kode_vendor: String(f.get('kode_vendor') || '').trim(),
+      harga_vendor: String(f.get('harga_vendor') || '').trim() === '' ? null : Number(f.get('harga_vendor')),
+      markup: String(f.get('markup') || '').trim() === '' ? null : Number(f.get('markup'))
     };
     const msg = validateProduk(p);
     if (msg) { View.setProdukError(msg); return; }

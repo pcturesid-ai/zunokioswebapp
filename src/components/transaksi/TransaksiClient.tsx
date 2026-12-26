@@ -55,7 +55,6 @@ export function TransaksiClient({
   const [productSearch, setProductSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'termurah' | 'termahal'>('termurah');
   const [selectedProdukId, setSelectedProdukId] = useState<number | null>(null);
-  const [manualMode, setManualMode] = useState(false);
   const [harga, setHarga] = useState('');
   const [modal, setModal] = useState('');
   const [ket, setKet] = useState('');
@@ -152,7 +151,6 @@ export function TransaksiClient({
     setHarga(String(p.harga_jual));
     setModal(String(p.modal));
     setKet(p.varian ? `${p.nama} ${p.varian}` : p.nama);
-    setManualMode(false);
   };
 
   if (viewTab === 'riwayat') {
@@ -399,7 +397,7 @@ export function TransaksiClient({
               <span className="text-xs font-bold text-slate-800">
                 {jenisForm === 'penjualan' ? serviceConfig.label : 'Kategori Pengeluaran'}
               </span>
-              {!isLockedKategori ? (
+              {!isLockedKategori && (
                 <div className="flex gap-2 text-[11px] font-semibold">
                   <button
                     type="button"
@@ -407,6 +405,9 @@ export function TransaksiClient({
                       setJenisForm('penjualan');
                       setKategori('Pulsa Reguler');
                       setSelectedProdukId(null);
+                      setHarga('');
+                      setModal('');
+                      setKet('');
                     }}
                     className={jenisForm === 'penjualan' ? 'text-[#0059AD] underline' : 'text-slate-400'}
                   >
@@ -419,20 +420,15 @@ export function TransaksiClient({
                       setJenisForm('pengeluaran');
                       setKategori('Stok');
                       setSelectedProdukId(null);
+                      setHarga('');
+                      setModal('');
+                      setKet('');
                     }}
                     className={jenisForm === 'pengeluaran' ? 'text-[#0059AD] underline' : 'text-slate-400'}
                   >
                     Pengeluaran
                   </button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setManualMode((v) => !v)}
-                  className="text-xs font-semibold text-[#0059AD] hover:underline"
-                >
-                  {manualMode ? 'Pilih dari Daftar' : 'Input Manual'}
-                </button>
               )}
             </div>
 
@@ -476,35 +472,25 @@ export function TransaksiClient({
             {isLockedKategori ? (
               <input type="hidden" name="kategori" value={kategori} />
             ) : (
-              <div className="flex items-center justify-between gap-2">
-                <select
-                  name="kategori"
-                  value={kategori}
-                  onChange={(e) => {
-                    setKategori(e.target.value);
-                    setActiveGroup('');
-                    setSelectedProdukId(null);
-                  }}
-                  className="flex-1 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
-                >
-                  {(jenisForm === 'penjualan'
-                    ? LAYANAN_STANDAR.map((l) => l.nama)
-                    : KAT_PENGELUARAN
-                  ).map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  type="button"
-                  onClick={() => setManualMode((v) => !v)}
-                  className="rounded-xl bg-[#F3F6FA] px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
-                >
-                  {manualMode ? 'Tutup Manual' : 'Input Manual'}
-                </button>
-              </div>
+              <select
+                name="kategori"
+                value={kategori}
+                onChange={(e) => {
+                  setKategori(e.target.value);
+                  setActiveGroup('');
+                  setSelectedProdukId(null);
+                }}
+                className="w-full rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
+              >
+                {(jenisForm === 'penjualan'
+                  ? LAYANAN_STANDAR.map((l) => l.nama)
+                  : KAT_PENGELUARAN
+                ).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
 
@@ -569,7 +555,7 @@ export function TransaksiClient({
           )}
 
           {/* List Kartu Varian */}
-          {jenisForm === 'penjualan' && !manualMode && (
+          {jenisForm === 'penjualan' && (
             <div className="space-y-2.5">
               {visibleVariants.length > 0 ? (
                 visibleVariants.map((p) => {
@@ -618,24 +604,48 @@ export function TransaksiClient({
                     {detectedOperator ? ` (${detectedOperator})` : ''}.
                   </p>
                   <p className="mt-1 text-[11px] text-slate-400">
-                    Tambah di{' '}
+                    Tambahkan produk di{' '}
                     <Link href="/dashboard/produk" className="font-semibold text-[#0059AD] underline">
                       Katalog Produk
                     </Link>{' '}
-                    atau gunakan <strong>Input Manual</strong>.
+                    terlebih dahulu.
                   </p>
                 </div>
               )}
             </div>
           )}
 
-          {/* Konfirmasi / Input Manual */}
-          {(manualMode || jenisForm === 'pengeluaran' || visibleVariants.length === 0 || selectedProduk) && (
+          {/* Konfirmasi Penjualan (dari Produk terpilih) */}
+          {jenisForm === 'penjualan' && selectedProduk && (
+            <div className="rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
+              <input type="hidden" name="harga" value={harga} />
+              <input type="hidden" name="modal" value={modal} />
+              <input type="hidden" name="ket" value={ket} />
+
+              <button
+                type="submit"
+                disabled={isPending}
+                className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <span>
+                  {isPending
+                    ? 'Menyimpan...'
+                    : `Catat: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`}
+                </span>
+                <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
+                  {formatRupiah(selectedProduk.harga_jual)}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Input Manual Khusus Pengeluaran */}
+          {jenisForm === 'pengeluaran' && (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    {jenisForm === 'penjualan' ? 'Harga Jual (Rp)' : 'Nominal (Rp)'}
+                    Nominal Pengeluaran (Rp)
                   </label>
                   <input
                     type="number"
@@ -644,29 +654,12 @@ export function TransaksiClient({
                     required
                     value={harga}
                     onChange={(e) => setHarga(e.target.value)}
-                    placeholder="12000"
+                    placeholder="50000"
                     className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-extrabold text-slate-900 outline-none focus:border-[#0059AD]"
                   />
                 </div>
 
-                {jenisForm === 'penjualan' && (
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Modal (Rp)
-                    </label>
-                    <input
-                      type="number"
-                      name="modal"
-                      min={0}
-                      value={modal}
-                      onChange={(e) => setModal(e.target.value)}
-                      placeholder="10500"
-                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-[#0059AD]"
-                    />
-                  </div>
-                )}
-
-                <div className={jenisForm === 'penjualan' ? 'col-span-2 sm:col-span-1' : ''}>
+                <div>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                     Keterangan
                   </label>
@@ -676,7 +669,7 @@ export function TransaksiClient({
                     maxLength={80}
                     value={ket}
                     onChange={(e) => setKet(e.target.value)}
-                    placeholder="Catatan singkat"
+                    placeholder="Catatan pengeluaran"
                     className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0059AD]"
                   />
                 </div>
@@ -687,15 +680,9 @@ export function TransaksiClient({
                 disabled={isPending || !harga}
                 className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <span>
-                  {isPending
-                    ? 'Menyimpan...'
-                    : selectedProduk
-                      ? `Simpan: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`
-                      : 'Simpan Transaksi'}
-                </span>
+                <span>{isPending ? 'Menyimpan...' : 'Simpan Pengeluaran'}</span>
                 <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
-                  {harga ? formatRupiah(Number(harga)) : 'Isi Harga'}
+                  {harga ? formatRupiah(Number(harga)) : 'Isi Nominal'}
                 </span>
               </button>
             </div>

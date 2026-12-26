@@ -625,9 +625,15 @@ export function TransaksiClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <span>
+                <span className="flex items-center gap-2">
+                  {isPending && (
+                    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
+                      <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
+                    </svg>
+                  )}
                   {isPending
                     ? 'Menyimpan...'
                     : `Catat: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`}
@@ -678,9 +684,17 @@ export function TransaksiClient({
               <button
                 type="submit"
                 disabled={isPending || !harga}
-                className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <span>{isPending ? 'Menyimpan...' : 'Simpan Pengeluaran'}</span>
+                <span className="flex items-center gap-2">
+                  {isPending && (
+                    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
+                      <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
+                    </svg>
+                  )}
+                  {isPending ? 'Menyimpan...' : 'Simpan Pengeluaran'}
+                </span>
                 <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
                   {harga ? formatRupiah(Number(harga)) : 'Isi Nominal'}
                 </span>

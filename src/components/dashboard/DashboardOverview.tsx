@@ -173,7 +173,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
           <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
             <Link
               href="/dashboard/transaksi"
-              className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
+              className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition-all duration-150 hover:bg-slate-50 active:scale-95 active:bg-slate-100"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0059AD] text-white">
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -186,7 +186,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
 
             <Link
               href="/dashboard/transaksi?new=1"
-              className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
+              className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition-all duration-150 hover:bg-slate-50 active:scale-95 active:bg-slate-100"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0059AD] text-white">
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -198,7 +198,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
 
             <Link
               href="/dashboard/produk"
-              className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
+              className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition-all duration-150 hover:bg-slate-50 active:scale-95 active:bg-slate-100"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0059AD] text-white">
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -212,7 +212,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
           {/* Info Strip */}
           <Link
             href="/dashboard/billing"
-            className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-medium text-slate-700"
+            className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-medium text-slate-700 transition active:scale-[0.99] active:bg-[#dce8f7]"
           >
             <span className="truncate">
               <span className="mr-1.5 font-bold text-[#0059AD]">INFO</span>
@@ -238,7 +238,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
             </div>
             <Link
               href="/dashboard/transaksi?new=1"
-              className="shrink-0 rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95"
+              className="shrink-0 rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
             >
               Catat →
             </Link>
@@ -251,7 +251,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
             <h2 className="text-sm font-bold text-slate-900 sm:text-base">Layanan Utama</h2>
             <Link
               href="/dashboard/layanan"
-              className="rounded-full bg-[#EEF4FB] px-3 py-1 text-[11px] font-semibold text-[#0059AD]"
+              className="rounded-full bg-[#EEF4FB] px-3 py-1 text-[11px] font-semibold text-[#0059AD] transition active:scale-95"
             >
               Atur Menu
             </Link>
@@ -262,9 +262,9 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
               <Link
                 key={svc.name}
                 href={`/dashboard/transaksi?kategori=${encodeURIComponent(svc.name)}`}
-                className="group flex flex-col items-center gap-1.5 text-center"
+                className="group flex flex-col items-center gap-1.5 text-center transition-transform duration-150 active:scale-90"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF4FB] p-3 transition group-hover:bg-[#0059AD]/15">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF4FB] p-3 transition group-hover:bg-[#0059AD]/15 group-active:bg-[#0059AD]/20">
                   <img
                     src={svc.icon}
                     alt={svc.name}
@@ -287,9 +287,9 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
               <Link
                 key={svc.name}
                 href={`/dashboard/transaksi?kategori=${encodeURIComponent(svc.name)}`}
-                className="group flex flex-col items-center gap-1.5 text-center"
+                className="group flex flex-col items-center gap-1.5 text-center transition-transform duration-150 active:scale-90"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF4FB] p-3 transition group-hover:bg-[#0059AD]/15">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF4FB] p-3 transition group-hover:bg-[#0059AD]/15 group-active:bg-[#0059AD]/20">
                   <img
                     src={svc.icon}
                     alt={svc.name}

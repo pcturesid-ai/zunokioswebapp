@@ -190,7 +190,7 @@ export function AkunClient({
             <button
               type="button"
               onClick={() => setOpenSection((s) => (s === 'kios' ? null : 'kios'))}
-              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-slate-50"
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
             >
               <div className="flex items-center gap-3.5">
                 <span className="text-[#0059AD]">
@@ -211,7 +211,7 @@ export function AkunClient({
 
             <Link
               href="/dashboard/layanan"
-              className="flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50"
+              className="flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
             >
               <div className="flex items-center gap-3.5">
                 <span className="text-[#0059AD]">
@@ -230,7 +230,7 @@ export function AkunClient({
             <button
               type="button"
               onClick={() => setOpenSection((s) => (s === 'billing' ? null : 'billing'))}
-              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-slate-50"
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
             >
               <div className="flex items-center gap-3.5">
                 <span className="text-[#0059AD]">

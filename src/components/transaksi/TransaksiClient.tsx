@@ -17,17 +17,32 @@ interface TransaksiClientProps {
   initialData: Transaksi[];
   produkList: Produk[];
   initialKategori?: string;
+  initialTab?: 'input' | 'riwayat';
 }
 
 const initialState: ActionResult = {};
 const KAT_PENGELUARAN = ['Stok', 'Sewa', 'Listrik', 'Gaji', 'Transport', 'Lainnya'];
 
+function formatDateHeading(isoDate: string, today: string): string {
+  if (isoDate === today) return 'Hari Ini';
+  const dToday = new Date(today + 'T00:00:00');
+  const dItem = new Date(isoDate + 'T00:00:00');
+  const diffDays = Math.round((dToday.getTime() - dItem.getTime()) / 86400000);
+  if (diffDays === 1) return 'Kemarin';
+  return dItem.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export function TransaksiClient({
   initialData,
   produkList,
   initialKategori,
+  initialTab = 'riwayat',
 }: TransaksiClientProps) {
-  const [viewTab, setViewTab] = useState<'input' | 'riwayat'>('input');
+  const [viewTab, setViewTab] = useState<'input' | 'riwayat'>(initialTab);
   const [jenisForm, setJenisForm] = useState<'penjualan' | 'pengeluaran'>('penjualan');
   const [kategori, setKategori] = useState(initialKategori || 'Pulsa Reguler');
   const [nomor, setNomor] = useState('');
@@ -45,6 +60,8 @@ export function TransaksiClient({
 
   const [state, formAction, isPending] = useActionState(createTransaksiAction, initialState);
 
+  const today = todayIso();
+
   const detectedOperator = useMemo(() => {
     if (jenisForm !== 'penjualan') return null;
     return detectOperatorFromPhone(nomor);
@@ -53,7 +70,6 @@ export function TransaksiClient({
   const activeIcon =
     jenisForm === 'penjualan' ? getLayananIcon(kategori) : '/assets/icons/finance.png';
 
-  // Kelompokkan produk aktif berdasarkan Nama Produk (untuk pill tabs seperti "Telkomsel", "Telkomsel Unik")
   const productGroups = useMemo(() => {
     if (jenisForm !== 'penjualan') return [];
     const byKategori = produkList.filter((p) => p.aktif && p.kategori === kategori);
@@ -66,8 +82,7 @@ export function TransaksiClient({
       : byKategori;
 
     const list = byOperator.length > 0 ? byOperator : byKategori;
-    const names = Array.from(new Set(list.map((p) => p.nama)));
-    return names;
+    return Array.from(new Set(list.map((p) => p.nama)));
   }, [produkList, jenisForm, kategori, detectedOperator]);
 
   const effectiveGroup = useMemo(() => {
@@ -98,9 +113,9 @@ export function TransaksiClient({
     [produkList, selectedProdukId],
   );
 
-  const filteredHistory = useMemo(() => {
+  const groupedHistory = useMemo(() => {
     const q = historyQuery.trim().toLowerCase();
-    return initialData.filter((t) => {
+    const filtered = initialData.filter((t) => {
       if (filterJenis !== 'semua' && t.jenis !== filterJenis) return false;
       if (!q) return true;
       return (
@@ -109,7 +124,22 @@ export function TransaksiClient({
         (t.nomor ?? '').toLowerCase().includes(q)
       );
     });
-  }, [initialData, filterJenis, historyQuery]);
+
+    const groups = new Map<string, Transaksi[]>();
+    for (const item of filtered) {
+      const existing = groups.get(item.tgl);
+      if (existing) {
+        existing.push(item);
+      } else {
+        groups.set(item.tgl, [item]);
+      }
+    }
+    return Array.from(groups.entries()).map(([tgl, items]) => ({
+      tgl,
+      heading: formatDateHeading(tgl, today),
+      items,
+    }));
+  }, [initialData, filterJenis, historyQuery, today]);
 
   const handleSelectVarian = (p: Produk) => {
     setSelectedProdukId(p.id);
@@ -119,9 +149,175 @@ export function TransaksiClient({
     setManualMode(false);
   };
 
+  if (viewTab === 'riwayat') {
+    return (
+      <div className="pb-24">
+        {/* Top Blue Header (gaya Referensi Riwayat Transaksi) */}
+        <div className="bg-gradient-to-br from-[#0059AD] to-[#004182] px-4 pb-6 pt-5 text-white md:rounded-3xl md:px-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-extrabold tracking-tight">Transaksi</h1>
+              <p className="mt-0.5 text-xs text-blue-100">
+                Riwayat semua transaksi Anda
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewTab('input')}
+              className="rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95"
+            >
+              + Catat
+            </button>
+          </div>
+
+          {/* Filter Pills inside Header */}
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            {(
+              [
+                { key: 'semua', label: 'SEMUA' },
+                { key: 'penjualan', label: 'PENJUALAN' },
+                { key: 'pengeluaran', label: 'PENGELUARAN' },
+              ] as const
+            ).map((tab) => {
+              const active = filterJenis === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setFilterJenis(tab.key)}
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold tracking-wide transition ${
+                    active
+                      ? 'bg-white text-[#0059AD] shadow-xs'
+                      : 'text-white/85 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Search & Date-Grouped List */}
+        <div className="mx-4 mt-4 space-y-5 md:mx-0">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+            <svg
+              className="h-4 w-4 shrink-0 text-slate-400"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              type="search"
+              value={historyQuery}
+              onChange={(e) => setHistoryQuery(e.target.value)}
+              placeholder="Cari transaksi"
+              className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
+            />
+          </div>
+
+          {groupedHistory.length === 0 ? (
+            <div className="rounded-2xl bg-white p-8 text-center shadow-xs">
+              <p className="text-sm font-bold text-slate-700">Belum ada transaksi</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Ketuk tombol + Catat di atas untuk mencatat transaksi pertamamu.
+              </p>
+            </div>
+          ) : (
+            groupedHistory.map((group) => (
+              <div key={group.tgl} className="space-y-2.5">
+                <h2 className="px-1 text-sm font-bold text-slate-800">{group.heading}</h2>
+
+                <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-xs">
+                  {group.items.map((t) => {
+                    const isPenjualan = t.jenis === 'penjualan';
+                    return (
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between gap-3 px-4 py-3.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                              isPenjualan
+                                ? 'bg-emerald-50 text-emerald-600'
+                                : 'bg-rose-50 text-rose-600'
+                            }`}
+                          >
+                            {isPenjualan ? (
+                              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="m9 12 2 2 4-4" />
+                              </svg>
+                            ) : (
+                              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="M8 12h8" />
+                              </svg>
+                            )}
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-extrabold text-slate-900">
+                              {t.ket || t.kategori}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">{t.kategori}</p>
+                            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                              {t.nomor ? `${t.nomor} • ` : ''}#{t.id}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-extrabold text-slate-900">
+                            {isPenjualan ? '' : '-'}
+                            {t.harga.toLocaleString('id-ID')}
+                          </p>
+                          <div className="mt-1 flex items-center justify-end gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                isPenjualan
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-rose-50 text-rose-700'
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isPenjualan ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
+                              />
+                              {isPenjualan ? 'LUNAS' : 'KELUAR'}
+                            </span>
+                            <form action={deleteTransaksiAction.bind(null, t.id)}>
+                              <button
+                                type="submit"
+                                className="text-[11px] font-semibold text-slate-400 hover:text-rose-600"
+                                title="Hapus transaksi"
+                              >
+                                ×
+                              </button>
+                            </form>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="pb-24">
-      {/* Top Blue Header (gaya Referensi 2) */}
+      {/* Top Blue Header (Mode Input Transaksi) */}
       <div className="bg-gradient-to-br from-[#0059AD] to-[#004182] px-4 pb-16 pt-4 text-white md:rounded-3xl md:px-6 md:pt-5">
         <div className="flex items-center justify-between">
           <Link
@@ -134,30 +330,13 @@ export function TransaksiClient({
             </svg>
           </Link>
 
-          <div className="flex rounded-xl bg-white/15 p-1 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setViewTab('input')}
-              className={`rounded-lg px-3 py-1 transition ${
-                viewTab === 'input'
-                  ? 'bg-[#FFC107] text-slate-900'
-                  : 'text-white/90 hover:text-white'
-              }`}
-            >
-              Input Baru
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewTab('riwayat')}
-              className={`rounded-lg px-3 py-1 transition ${
-                viewTab === 'riwayat'
-                  ? 'bg-[#FFC107] text-slate-900'
-                  : 'text-white/90 hover:text-white'
-              }`}
-            >
-              Riwayat ({initialData.length})
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setViewTab('riwayat')}
+            className="rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+          >
+            Lihat Riwayat ({initialData.length})
+          </button>
         </div>
 
         <div className="mt-4 flex items-center gap-3">
@@ -186,419 +365,323 @@ export function TransaksiClient({
         </div>
       </div>
 
-      {viewTab === 'input' ? (
-        <div className="mx-4 -mt-11 space-y-4 md:mx-0">
-          <form action={formAction} className="space-y-4">
-            <input type="hidden" name="jenis" value={jenisForm} />
-            <input type="hidden" name="tgl" value={todayIso()} />
+      {/* Floating Card: Nomor HP & Pilihan Varian */}
+      <div className="mx-4 -mt-11 space-y-4 md:mx-0">
+        <form action={formAction} className="space-y-4">
+          <input type="hidden" name="jenis" value={jenisForm} />
+          <input type="hidden" name="tgl" value={today} />
 
-            {/* Floating Card: Nomor HP */}
-            <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
-              {state.error && (
-                <div
-                  role="alert"
-                  className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
-                >
-                  {state.error}
-                </div>
-              )}
-              {state.success && (
-                <div
-                  role="status"
-                  className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
-                >
-                  {state.success}
-                </div>
-              )}
-
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">
-                  {jenisForm === 'penjualan' ? 'Nomor HP / ID Pelanggan' : 'Kategori Pengeluaran'}
-                </span>
-                <div className="flex gap-2 text-[11px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setJenisForm('penjualan');
-                      setKategori(initialKategori || 'Pulsa Reguler');
-                      setSelectedProdukId(null);
-                    }}
-                    className={jenisForm === 'penjualan' ? 'text-[#0059AD] underline' : 'text-slate-400'}
-                  >
-                    Penjualan
-                  </button>
-                  <span className="text-slate-300">|</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setJenisForm('pengeluaran');
-                      setKategori('Stok');
-                      setSelectedProdukId(null);
-                    }}
-                    className={jenisForm === 'pengeluaran' ? 'text-[#0059AD] underline' : 'text-slate-400'}
-                  >
-                    Pengeluaran
-                  </button>
-                </div>
+          <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
+            {state.error && (
+              <div
+                role="alert"
+                className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                {state.error}
               </div>
+            )}
+            {state.success && (
+              <div
+                role="status"
+                className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+              >
+                {state.success}
+              </div>
+            )}
 
-              {jenisForm === 'penjualan' && (
-                <div className="mb-3 flex items-center gap-2.5 rounded-2xl border-2 border-[#0059AD] bg-white px-3.5 py-2.5">
-                  <svg
-                    className="h-5 w-5 shrink-0 text-slate-400"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <circle cx="9" cy="6" r="1" />
-                    <circle cx="15" cy="6" r="1" />
-                    <circle cx="9" cy="12" r="1" />
-                    <circle cx="15" cy="12" r="1" />
-                    <circle cx="9" cy="18" r="1" />
-                    <circle cx="15" cy="18" r="1" />
-                  </svg>
-                  <input
-                    type="tel"
-                    name="nomor"
-                    maxLength={30}
-                    value={nomor}
-                    onChange={(e) => setNomor(e.target.value)}
-                    placeholder="0812xxxxxxxx"
-                    className="w-full bg-transparent text-base font-bold tracking-wide text-slate-900 outline-none placeholder:text-sm placeholder:font-normal placeholder:text-slate-400"
-                  />
-                  {nomor && (
-                    <button
-                      type="button"
-                      onClick={() => setNomor('')}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs text-slate-500 hover:bg-slate-100"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-2">
-                <select
-                  name="kategori"
-                  value={kategori}
-                  onChange={(e) => {
-                    setKategori(e.target.value);
-                    setActiveGroup('');
-                    setSelectedProdukId(null);
-                  }}
-                  className="flex-1 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
-                >
-                  {(jenisForm === 'penjualan'
-                    ? LAYANAN_STANDAR.map((l) => l.nama)
-                    : KAT_PENGELUARAN
-                  ).map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">
+                {jenisForm === 'penjualan' ? 'Nomor HP / ID Pelanggan' : 'Kategori Pengeluaran'}
+              </span>
+              <div className="flex gap-2 text-[11px] font-semibold">
                 <button
                   type="button"
-                  onClick={() => setManualMode((v) => !v)}
-                  className="rounded-xl bg-[#F3F6FA] px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                  onClick={() => {
+                    setJenisForm('penjualan');
+                    setKategori(initialKategori || 'Pulsa Reguler');
+                    setSelectedProdukId(null);
+                  }}
+                  className={jenisForm === 'penjualan' ? 'text-[#0059AD] underline' : 'text-slate-400'}
                 >
-                  {manualMode ? 'Tutup Manual' : 'Input Manual'}
+                  Penjualan
+                </button>
+                <span className="text-slate-300">|</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJenisForm('pengeluaran');
+                    setKategori('Stok');
+                    setSelectedProdukId(null);
+                  }}
+                  className={jenisForm === 'pengeluaran' ? 'text-[#0059AD] underline' : 'text-slate-400'}
+                >
+                  Pengeluaran
                 </button>
               </div>
             </div>
 
-            {/* Pill Tabs Nama Produk (gaya "Telkomsel" / "Telkomsel Unik") */}
-            {jenisForm === 'penjualan' && productGroups.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {productGroups.map((groupName) => {
-                  const isActive = effectiveGroup === groupName;
-                  return (
-                    <button
-                      key={groupName}
-                      type="button"
-                      onClick={() => {
-                        setActiveGroup(groupName);
-                        setSelectedProdukId(null);
-                      }}
-                      className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
-                        isActive
-                          ? 'bg-[#0059AD] text-white shadow-xs'
-                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      {groupName}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Search & Sort Bar */}
-            {jenisForm === 'penjualan' && productGroups.length > 0 && (
-              <div className="flex items-center gap-2">
-                <div className="flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2">
-                  <svg
-                    className="h-4 w-4 shrink-0 text-slate-400"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                  </svg>
-                  <input
-                    type="search"
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Cari produk"
-                    className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
-                  />
-                </div>
-
-                <select
-                  value={sortOrder}
-                  onChange={(e) => setSortOrder(e.target.value as 'termurah' | 'termahal')}
-                  className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none"
+            {jenisForm === 'penjualan' && (
+              <div className="mb-3 flex items-center gap-2.5 rounded-2xl border-2 border-[#0059AD] bg-white px-3.5 py-2.5">
+                <svg
+                  className="h-5 w-5 shrink-0 text-slate-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
                 >
-                  <option value="termurah">Termurah</option>
-                  <option value="termahal">Termahal</option>
-                </select>
-              </div>
-            )}
-
-            {/* Vertical List Kartu Varian (gaya Gambar 2) */}
-            {jenisForm === 'penjualan' && !manualMode && (
-              <div className="space-y-2.5">
-                {visibleVariants.length > 0 ? (
-                  visibleVariants.map((p) => {
-                    const isSelected = selectedProdukId === p.id;
-                    const laba = p.harga_jual - p.modal;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => handleSelectVarian(p)}
-                        className={`flex w-full items-center justify-between rounded-2xl border bg-white px-4 py-3.5 text-left shadow-xs transition ${
-                          isSelected
-                            ? 'border-[#0059AD] ring-2 ring-[#0059AD]/20'
-                            : 'border-slate-200/80 hover:border-[#0059AD]/50'
-                        }`}
-                      >
-                        <div>
-                          <p className="text-sm font-extrabold text-slate-900">
-                            {p.varian ? `${p.nama} ${p.varian}` : p.nama}
-                          </p>
-                          <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                            <span>⚡</span>
-                            <span>
-                              Modal {formatRupiah(p.modal)} · Laba {formatRupiah(laba)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="text-right">
-                          <p className="text-base font-extrabold text-[#0059AD]">
-                            {p.harga_jual.toLocaleString('id-ID')}
-                          </p>
-                          {isSelected && (
-                            <span className="mt-0.5 inline-block text-[10px] font-bold text-[#0059AD]">
-                              ✓ Dipilih
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <div className="rounded-2xl bg-white p-6 text-center shadow-xs">
-                    <p className="text-xs font-semibold text-slate-700">
-                      Belum ada produk untuk {kategori}
-                      {detectedOperator ? ` (${detectedOperator})` : ''}.
-                    </p>
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      Tambah di{' '}
-                      <Link href="/dashboard/produk" className="font-semibold text-[#0059AD] underline">
-                        Katalog Produk
-                      </Link>{' '}
-                      atau gunakan <strong>Input Manual</strong>.
-                    </p>
-                  </div>
+                  <circle cx="9" cy="6" r="1" />
+                  <circle cx="15" cy="6" r="1" />
+                  <circle cx="9" cy="12" r="1" />
+                  <circle cx="15" cy="12" r="1" />
+                  <circle cx="9" cy="18" r="1" />
+                  <circle cx="15" cy="18" r="1" />
+                </svg>
+                <input
+                  type="tel"
+                  name="nomor"
+                  maxLength={30}
+                  value={nomor}
+                  onChange={(e) => setNomor(e.target.value)}
+                  placeholder="0812xxxxxxxx"
+                  className="w-full bg-transparent text-base font-bold tracking-wide text-slate-900 outline-none placeholder:text-sm placeholder:font-normal placeholder:text-slate-400"
+                />
+                {nomor && (
+                  <button
+                    type="button"
+                    onClick={() => setNomor('')}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs text-slate-500 hover:bg-slate-100"
+                  >
+                    ×
+                  </button>
                 )}
               </div>
             )}
 
-            {/* Form Manual / Konfirmasi */}
-            {(manualMode || jenisForm === 'pengeluaran' || visibleVariants.length === 0 || selectedProduk) && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="flex items-center justify-between gap-2">
+              <select
+                name="kategori"
+                value={kategori}
+                onChange={(e) => {
+                  setKategori(e.target.value);
+                  setActiveGroup('');
+                  setSelectedProdukId(null);
+                }}
+                className="flex-1 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
+              >
+                {(jenisForm === 'penjualan'
+                  ? LAYANAN_STANDAR.map((l) => l.nama)
+                  : KAT_PENGELUARAN
+                ).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => setManualMode((v) => !v)}
+                className="rounded-xl bg-[#F3F6FA] px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+              >
+                {manualMode ? 'Tutup Manual' : 'Input Manual'}
+              </button>
+            </div>
+          </div>
+
+          {/* Pill Tabs Nama Produk */}
+          {jenisForm === 'penjualan' && productGroups.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {productGroups.map((groupName) => {
+                const isActive = effectiveGroup === groupName;
+                return (
+                  <button
+                    key={groupName}
+                    type="button"
+                    onClick={() => {
+                      setActiveGroup(groupName);
+                      setSelectedProdukId(null);
+                    }}
+                    className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
+                      isActive
+                        ? 'bg-[#0059AD] text-white shadow-xs'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {groupName}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Search & Sort */}
+          {jenisForm === 'penjualan' && productGroups.length > 0 && (
+            <div className="flex items-center gap-2">
+              <div className="flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2">
+                <svg
+                  className="h-4 w-4 shrink-0 text-slate-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  type="search"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Cari produk"
+                  className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
+                />
+              </div>
+
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as 'termurah' | 'termahal')}
+                className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none"
+              >
+                <option value="termurah">Termurah</option>
+                <option value="termahal">Termahal</option>
+              </select>
+            </div>
+          )}
+
+          {/* List Kartu Varian */}
+          {jenisForm === 'penjualan' && !manualMode && (
+            <div className="space-y-2.5">
+              {visibleVariants.length > 0 ? (
+                visibleVariants.map((p) => {
+                  const isSelected = selectedProdukId === p.id;
+                  const laba = p.harga_jual - p.modal;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleSelectVarian(p)}
+                      className={`flex w-full items-center justify-between rounded-2xl border bg-white px-4 py-3.5 text-left shadow-xs transition ${
+                        isSelected
+                          ? 'border-[#0059AD] ring-2 ring-[#0059AD]/20'
+                          : 'border-slate-200/80 hover:border-[#0059AD]/50'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-sm font-extrabold text-slate-900">
+                          {p.varian ? `${p.nama} ${p.varian}` : p.nama}
+                        </p>
+                        <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                          <span>⚡</span>
+                          <span>
+                            Modal {formatRupiah(p.modal)} · Laba {formatRupiah(laba)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="text-base font-extrabold text-[#0059AD]">
+                          {p.harga_jual.toLocaleString('id-ID')}
+                        </p>
+                        {isSelected && (
+                          <span className="mt-0.5 inline-block text-[10px] font-bold text-[#0059AD]">
+                            ✓ Dipilih
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="rounded-2xl bg-white p-6 text-center shadow-xs">
+                  <p className="text-xs font-semibold text-slate-700">
+                    Belum ada produk untuk {kategori}
+                    {detectedOperator ? ` (${detectedOperator})` : ''}.
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Tambah di{' '}
+                    <Link href="/dashboard/produk" className="font-semibold text-[#0059AD] underline">
+                      Katalog Produk
+                    </Link>{' '}
+                    atau gunakan <strong>Input Manual</strong>.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Konfirmasi / Input Manual */}
+          {(manualMode || jenisForm === 'pengeluaran' || visibleVariants.length === 0 || selectedProduk) && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    {jenisForm === 'penjualan' ? 'Harga Jual (Rp)' : 'Nominal (Rp)'}
+                  </label>
+                  <input
+                    type="number"
+                    name="harga"
+                    min={1}
+                    required
+                    value={harga}
+                    onChange={(e) => setHarga(e.target.value)}
+                    placeholder="12000"
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-extrabold text-slate-900 outline-none focus:border-[#0059AD]"
+                  />
+                </div>
+
+                {jenisForm === 'penjualan' && (
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      {jenisForm === 'penjualan' ? 'Harga Jual (Rp)' : 'Nominal (Rp)'}
+                      Modal (Rp)
                     </label>
                     <input
                       type="number"
-                      name="harga"
-                      min={1}
-                      required
-                      value={harga}
-                      onChange={(e) => setHarga(e.target.value)}
-                      placeholder="12000"
-                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-extrabold text-slate-900 outline-none focus:border-[#0059AD]"
+                      name="modal"
+                      min={0}
+                      value={modal}
+                      onChange={(e) => setModal(e.target.value)}
+                      placeholder="10500"
+                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-[#0059AD]"
                     />
                   </div>
+                )}
 
-                  {jenisForm === 'penjualan' && (
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                        Modal (Rp)
-                      </label>
-                      <input
-                        type="number"
-                        name="modal"
-                        min={0}
-                        value={modal}
-                        onChange={(e) => setModal(e.target.value)}
-                        placeholder="10500"
-                        className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-[#0059AD]"
-                      />
-                    </div>
-                  )}
-
-                  <div className={jenisForm === 'penjualan' ? 'col-span-2 sm:col-span-1' : ''}>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Keterangan
-                    </label>
-                    <input
-                      type="text"
-                      name="ket"
-                      maxLength={80}
-                      value={ket}
-                      onChange={(e) => setKet(e.target.value)}
-                      placeholder="Catatan singkat"
-                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0059AD]"
-                    />
-                  </div>
+                <div className={jenisForm === 'penjualan' ? 'col-span-2 sm:col-span-1' : ''}>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Keterangan
+                  </label>
+                  <input
+                    type="text"
+                    name="ket"
+                    maxLength={80}
+                    value={ket}
+                    onChange={(e) => setKet(e.target.value)}
+                    placeholder="Catatan singkat"
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0059AD]"
+                  />
                 </div>
-
-                <button
-                  type="submit"
-                  disabled={isPending || !harga}
-                  className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span>
-                    {isPending
-                      ? 'Menyimpan...'
-                      : selectedProduk
-                        ? `Simpan: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`
-                        : 'Simpan Transaksi'}
-                  </span>
-                  <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
-                    {harga ? formatRupiah(Number(harga)) : 'Isi Harga'}
-                  </span>
-                </button>
               </div>
-            )}
-          </form>
-        </div>
-      ) : (
-        /* Tab Riwayat */
-        <div className="mx-4 -mt-11 rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70 md:mx-0">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex gap-1.5">
-              {(['semua', 'penjualan', 'pengeluaran'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setFilterJenis(tab)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
-                    filterJenis === tab
-                      ? 'bg-[#0059AD] text-white'
-                      : 'bg-[#F3F6FA] text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
+
+              <button
+                type="submit"
+                disabled={isPending || !harga}
+                className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <span>
+                  {isPending
+                    ? 'Menyimpan...'
+                    : selectedProduk
+                      ? `Simpan: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`
+                      : 'Simpan Transaksi'}
+                </span>
+                <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
+                  {harga ? formatRupiah(Number(harga)) : 'Isi Harga'}
+                </span>
+              </button>
             </div>
-            <input
-              type="search"
-              value={historyQuery}
-              onChange={(e) => setHistoryQuery(e.target.value)}
-              placeholder="Cari nomor, layanan, atau produk..."
-              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2 text-xs outline-none focus:border-[#0059AD] sm:w-64"
-            />
-          </div>
-
-          {filteredHistory.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
-              Belum ada riwayat transaksi.
-            </p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {filteredHistory.map((t) => {
-                const icon = getLayananIcon(t.kategori);
-                const isPenjualan = t.jenis === 'penjualan';
-                return (
-                  <li key={t.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      {icon ? (
-                        <img
-                          src={icon}
-                          alt=""
-                          className="h-9 w-9 shrink-0 rounded-full bg-[#EEF4FB] p-1.5 object-contain"
-                        />
-                      ) : (
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500">
-                          {t.kategori.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-slate-800">
-                          {t.ket || t.kategori}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">
-                          {t.nomor ? `${t.nomor} · ` : ''}
-                          {t.kategori} · {t.tgl}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-3">
-                      <div className="text-right">
-                        <p
-                          className={`text-sm font-bold ${
-                            isPenjualan ? 'text-slate-900' : 'text-rose-600'
-                          }`}
-                        >
-                          {isPenjualan ? '' : '-'}
-                          {formatRupiah(t.harga)}
-                        </p>
-                        {isPenjualan && (
-                          <p className="text-[11px] font-semibold text-emerald-600">
-                            Laba {formatRupiah(t.harga - t.modal)}
-                          </p>
-                        )}
-                      </div>
-                      <form action={deleteTransaksiAction.bind(null, t.id)}>
-                        <button
-                          type="submit"
-                          className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-500 hover:bg-rose-50"
-                        >
-                          Hapus
-                        </button>
-                      </form>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
           )}
-        </div>
-      )}
+        </form>
+      </div>
     </div>
   );
 }

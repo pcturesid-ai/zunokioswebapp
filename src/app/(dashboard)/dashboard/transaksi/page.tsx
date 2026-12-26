@@ -5,7 +5,7 @@ import { TransaksiClient } from '@/components/transaksi/TransaksiClient';
 export default async function TransaksiPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kategori?: string }>;
+  searchParams: Promise<{ kategori?: string; new?: string }>;
 }) {
   const params = await searchParams;
   const [transaksi, produk] = await Promise.all([
@@ -13,11 +13,14 @@ export default async function TransaksiPage({
     getProdukList(),
   ]);
 
+  const initialTab = params.kategori || params.new === '1' ? 'input' : 'riwayat';
+
   return (
     <TransaksiClient
       initialData={transaksi}
       produkList={produk}
       initialKategori={params.kategori}
+      initialTab={initialTab}
     />
   );
 }

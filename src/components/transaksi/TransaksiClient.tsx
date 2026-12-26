@@ -9,7 +9,11 @@ import {
   deleteTransaksiAction,
   type ActionResult,
 } from '@/modules/transaksi/actions';
-import { LAYANAN_STANDAR, getLayananIcon } from '@/modules/layanan/constants';
+import {
+  LAYANAN_STANDAR,
+  getLayananIcon,
+  getServiceInputConfig,
+} from '@/modules/layanan/constants';
 import { detectOperatorFromPhone } from '@/modules/layanan/operatorDetect';
 import { formatRupiah, todayIso } from '@/lib/format';
 
@@ -42,6 +46,7 @@ export function TransaksiClient({
   initialKategori,
   initialTab = 'riwayat',
 }: TransaksiClientProps) {
+  const isLockedKategori = Boolean(initialKategori);
   const [viewTab, setViewTab] = useState<'input' | 'riwayat'>(initialTab);
   const [jenisForm, setJenisForm] = useState<'penjualan' | 'pengeluaran'>('penjualan');
   const [kategori, setKategori] = useState(initialKategori || 'Pulsa Reguler');
@@ -61,11 +66,12 @@ export function TransaksiClient({
   const [state, formAction, isPending] = useActionState(createTransaksiAction, initialState);
 
   const today = todayIso();
+  const serviceConfig = useMemo(() => getServiceInputConfig(kategori), [kategori]);
 
   const detectedOperator = useMemo(() => {
-    if (jenisForm !== 'penjualan') return null;
+    if (jenisForm !== 'penjualan' || !serviceConfig.detectOperator) return null;
     return detectOperatorFromPhone(nomor);
-  }, [jenisForm, nomor]);
+  }, [jenisForm, serviceConfig.detectOperator, nomor]);
 
   const activeIcon =
     jenisForm === 'penjualan' ? getLayananIcon(kategori) : '/assets/icons/finance.png';
@@ -391,33 +397,43 @@ export function TransaksiClient({
 
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">
-                {jenisForm === 'penjualan' ? 'Nomor HP / ID Pelanggan' : 'Kategori Pengeluaran'}
+                {jenisForm === 'penjualan' ? serviceConfig.label : 'Kategori Pengeluaran'}
               </span>
-              <div className="flex gap-2 text-[11px] font-semibold">
+              {!isLockedKategori ? (
+                <div className="flex gap-2 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJenisForm('penjualan');
+                      setKategori('Pulsa Reguler');
+                      setSelectedProdukId(null);
+                    }}
+                    className={jenisForm === 'penjualan' ? 'text-[#0059AD] underline' : 'text-slate-400'}
+                  >
+                    Penjualan
+                  </button>
+                  <span className="text-slate-300">|</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJenisForm('pengeluaran');
+                      setKategori('Stok');
+                      setSelectedProdukId(null);
+                    }}
+                    className={jenisForm === 'pengeluaran' ? 'text-[#0059AD] underline' : 'text-slate-400'}
+                  >
+                    Pengeluaran
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setJenisForm('penjualan');
-                    setKategori(initialKategori || 'Pulsa Reguler');
-                    setSelectedProdukId(null);
-                  }}
-                  className={jenisForm === 'penjualan' ? 'text-[#0059AD] underline' : 'text-slate-400'}
+                  onClick={() => setManualMode((v) => !v)}
+                  className="text-xs font-semibold text-[#0059AD] hover:underline"
                 >
-                  Penjualan
+                  {manualMode ? 'Pilih dari Daftar' : 'Input Manual'}
                 </button>
-                <span className="text-slate-300">|</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJenisForm('pengeluaran');
-                    setKategori('Stok');
-                    setSelectedProdukId(null);
-                  }}
-                  className={jenisForm === 'pengeluaran' ? 'text-[#0059AD] underline' : 'text-slate-400'}
-                >
-                  Pengeluaran
-                </button>
-              </div>
+              )}
             </div>
 
             {jenisForm === 'penjualan' && (
@@ -437,12 +453,12 @@ export function TransaksiClient({
                   <circle cx="15" cy="18" r="1" />
                 </svg>
                 <input
-                  type="tel"
+                  type={serviceConfig.inputType}
                   name="nomor"
                   maxLength={30}
                   value={nomor}
                   onChange={(e) => setNomor(e.target.value)}
-                  placeholder="0812xxxxxxxx"
+                  placeholder={serviceConfig.placeholder}
                   className="w-full bg-transparent text-base font-bold tracking-wide text-slate-900 outline-none placeholder:text-sm placeholder:font-normal placeholder:text-slate-400"
                 />
                 {nomor && (
@@ -457,35 +473,39 @@ export function TransaksiClient({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2">
-              <select
-                name="kategori"
-                value={kategori}
-                onChange={(e) => {
-                  setKategori(e.target.value);
-                  setActiveGroup('');
-                  setSelectedProdukId(null);
-                }}
-                className="flex-1 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
-              >
-                {(jenisForm === 'penjualan'
-                  ? LAYANAN_STANDAR.map((l) => l.nama)
-                  : KAT_PENGELUARAN
-                ).map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
+            {isLockedKategori ? (
+              <input type="hidden" name="kategori" value={kategori} />
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <select
+                  name="kategori"
+                  value={kategori}
+                  onChange={(e) => {
+                    setKategori(e.target.value);
+                    setActiveGroup('');
+                    setSelectedProdukId(null);
+                  }}
+                  className="flex-1 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
+                >
+                  {(jenisForm === 'penjualan'
+                    ? LAYANAN_STANDAR.map((l) => l.nama)
+                    : KAT_PENGELUARAN
+                  ).map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
 
-              <button
-                type="button"
-                onClick={() => setManualMode((v) => !v)}
-                className="rounded-xl bg-[#F3F6FA] px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
-              >
-                {manualMode ? 'Tutup Manual' : 'Input Manual'}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setManualMode((v) => !v)}
+                  className="rounded-xl bg-[#F3F6FA] px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                >
+                  {manualMode ? 'Tutup Manual' : 'Input Manual'}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Pill Tabs Nama Produk */}

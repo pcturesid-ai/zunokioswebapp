@@ -45,6 +45,8 @@ export async function createTransaksiAction(
 
   revalidatePath('/dashboard');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
+  revalidatePath('/dashboard/rekap');
   return { success: 'Transaksi berhasil dicatat.' };
 }
 
@@ -53,4 +55,5 @@ export async function deleteTransaksiAction(id: number): Promise<void> {
   await supabase.from('transaksi').delete().eq('id', id);
   revalidatePath('/dashboard');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/rekap');
 }

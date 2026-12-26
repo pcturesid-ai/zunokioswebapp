@@ -77,8 +77,12 @@ export function DashboardShell({
     setPendingHref(null);
   }, [pathname]);
 
+  const isKasirRoute = pathname.startsWith('/dashboard/kasir');
+
   const isActive = (href: string) =>
-    href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
+    href === '/dashboard'
+      ? pathname === '/dashboard' || isKasirRoute
+      : pathname.startsWith(href);
 
   const handleNavClick = (href: string) => {
     if (pathname !== href) {
@@ -87,7 +91,7 @@ export function DashboardShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F6FA] pb-20 md:flex md:pb-0">
+    <div className={`min-h-screen bg-[#F3F6FA] md:flex md:pb-0 ${isKasirRoute ? 'pb-4' : 'pb-20'}`}>
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>
@@ -159,35 +163,37 @@ export function DashboardShell({
       </div>
 
       {/* Bottom Navigation Mobile (4 menu: Beranda, Riwayat, Rekap, Akun) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-2 pb-1.5 pt-1.5 backdrop-blur shadow-[0_-4px_20px_rgba(0,0,0,0.04)] md:hidden">
-        {NAV_ITEMS.map((item) => {
-          const active = isActive(item.href);
-          const loading = pendingHref === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => handleNavClick(item.href)}
-              className={`relative flex flex-1 flex-col items-center justify-center rounded-xl py-1 text-[11px] font-semibold transition-all duration-150 active:scale-90 ${
-                active || loading ? 'text-[#0059AD]' : 'text-slate-400'
-              }`}
-            >
-              <span
-                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
-                  active ? 'bg-[#EEF4FB]' : ''
+      {!isKasirRoute && (
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-2 pb-1.5 pt-1.5 backdrop-blur shadow-[0_-4px_20px_rgba(0,0,0,0.04)] md:hidden">
+          {NAV_ITEMS.map((item) => {
+            const active = isActive(item.href);
+            const loading = pendingHref === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => handleNavClick(item.href)}
+                className={`relative flex flex-1 flex-col items-center justify-center rounded-xl py-1 text-[11px] font-semibold transition-all duration-150 active:scale-90 ${
+                  active || loading ? 'text-[#0059AD]' : 'text-slate-400'
                 }`}
               >
-                {loading && !active ? (
-                  <MiniSpinner />
-                ) : (
-                  <NavIcon name={item.icon} active={active} />
-                )}
-              </span>
-              <span className="mt-0.5">{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+                <span
+                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
+                    active ? 'bg-[#EEF4FB]' : ''
+                  }`}
+                >
+                  {loading && !active ? (
+                    <MiniSpinner />
+                  ) : (
+                    <NavIcon name={item.icon} active={active} />
+                  )}
+                </span>
+                <span className="mt-0.5">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }

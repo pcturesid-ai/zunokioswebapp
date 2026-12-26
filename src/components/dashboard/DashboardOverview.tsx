@@ -185,7 +185,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
             </Link>
 
             <Link
-              href="/dashboard/transaksi?new=1"
+              href="/dashboard/kasir"
               className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition-all duration-150 hover:bg-slate-50 active:scale-95 active:bg-slate-100"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0059AD] text-white">
@@ -237,7 +237,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
               </p>
             </div>
             <Link
-              href="/dashboard/transaksi?new=1"
+              href="/dashboard/kasir"
               className="shrink-0 rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
             >
               Catat →
@@ -261,7 +261,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
             {LAYANAN_UTAMA.map((svc) => (
               <Link
                 key={svc.name}
-                href={`/dashboard/transaksi?kategori=${encodeURIComponent(svc.name)}`}
+                href={`/dashboard/kasir?kategori=${encodeURIComponent(svc.name)}`}
                 className="group flex flex-col items-center gap-1.5 text-center transition-transform duration-150 active:scale-90"
               >
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF4FB] p-3 transition group-hover:bg-[#0059AD]/15 group-active:bg-[#0059AD]/20">
@@ -286,7 +286,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
             {LAYANAN_LAINNYA.map((svc) => (
               <Link
                 key={svc.name}
-                href={`/dashboard/transaksi?kategori=${encodeURIComponent(svc.name)}`}
+                href={`/dashboard/kasir?kategori=${encodeURIComponent(svc.name)}`}
                 className="group flex flex-col items-center gap-1.5 text-center transition-transform duration-150 active:scale-90"
               >
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF4FB] p-3 transition group-hover:bg-[#0059AD]/15 group-active:bg-[#0059AD]/20">

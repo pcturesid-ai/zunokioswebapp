@@ -44,6 +44,7 @@ export async function addOperatorAction(formData: FormData): Promise<void> {
   revalidatePath('/dashboard/layanan');
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
 }
 
 export async function seedOperatorStandarAction(): Promise<void> {
@@ -75,6 +76,7 @@ export async function seedOperatorStandarAction(): Promise<void> {
   revalidatePath('/dashboard/layanan');
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
 }
 
 export async function updateOperatorPrefixAction(formData: FormData): Promise<void> {
@@ -85,6 +87,7 @@ export async function updateOperatorPrefixAction(formData: FormData): Promise<vo
   await supabase.from('operator').update({ prefix: prefix || null }).eq('id', id);
   revalidatePath('/dashboard/layanan');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
 }
 
 export async function deleteOperatorAction(id: number): Promise<void> {
@@ -93,4 +96,5 @@ export async function deleteOperatorAction(id: number): Promise<void> {
   revalidatePath('/dashboard/layanan');
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
 }

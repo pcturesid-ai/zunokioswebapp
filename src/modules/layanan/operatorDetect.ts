@@ -40,20 +40,34 @@ export function detectOperatorsFromPhone(
   const digits = normalizePhoneDigits(raw);
   if (digits.length < 4) return [];
 
-  const source: { nama: string; prefix?: string | null }[] =
-    customOperators && customOperators.some((op) => op.prefix)
-      ? customOperators
-      : OPERATOR_STANDAR_SERPUL;
+  // Gabungkan daftar standar Serpul dengan custom operator dari user (custom override by nama)
+  const merged = new Map<string, string>();
+  for (const std of OPERATOR_STANDAR_SERPUL) {
+    merged.set(std.nama.toLowerCase(), std.prefix);
+  }
+  const displayNames = new Map<string, string>();
+  for (const std of OPERATOR_STANDAR_SERPUL) {
+    displayNames.set(std.nama.toLowerCase(), std.nama);
+  }
+
+  if (customOperators) {
+    for (const op of customOperators) {
+      const key = op.nama.toLowerCase();
+      displayNames.set(key, op.nama);
+      if (op.prefix && op.prefix.trim()) {
+        merged.set(key, op.prefix);
+      }
+    }
+  }
 
   const matched: string[] = [];
-  for (const op of source) {
-    if (!op.prefix) continue;
-    const prefixes = op.prefix
+  for (const [key, prefixStr] of merged.entries()) {
+    const prefixes = prefixStr
       .split(',')
       .map((p) => p.trim())
       .filter(Boolean);
     if (prefixes.some((p) => digits.startsWith(p))) {
-      matched.push(op.nama);
+      matched.push(displayNames.get(key) ?? key);
     }
   }
   return matched;

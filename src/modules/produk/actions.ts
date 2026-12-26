@@ -72,6 +72,7 @@ export async function createProdukBatchAction(
 
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
   return { success: `${inserts.length} varian "${nama}" berhasil disimpan.` };
 }
 
@@ -109,6 +110,7 @@ export async function updateProdukAction(
 
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
   return { success: 'Varian berhasil diperbarui.' };
 }
 
@@ -117,6 +119,7 @@ export async function toggleProdukAktifAction(id: number, aktif: boolean): Promi
   await supabase.from('produk').update({ aktif: !aktif }).eq('id', id);
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
 }
 
 export async function deleteProdukAction(id: number): Promise<void> {
@@ -124,4 +127,5 @@ export async function deleteProdukAction(id: number): Promise<void> {
   await supabase.from('produk').delete().eq('id', id);
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
 }

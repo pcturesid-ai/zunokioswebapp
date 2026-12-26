@@ -1,41 +1,90 @@
 'use client';
 
-import { useActionState, useMemo, useState } from 'react';
+import { useActionState, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import type { Produk } from '@/modules/produk/types';
 import {
-  createProdukAction,
+  createProdukBatchAction,
   deleteProdukAction,
   toggleProdukAktifAction,
+  updateProdukAction,
 } from '@/modules/produk/actions';
 import type { ActionResult } from '@/modules/transaksi/actions';
 import { LAYANAN_STANDAR, getLayananIcon } from '@/modules/layanan/constants';
+import { OPERATOR_STANDAR_SERPUL } from '@/modules/layanan/operatorDetect';
 import { formatRupiah } from '@/lib/format';
 
 interface ProdukClientProps {
   initialData: Produk[];
 }
 
+interface VariantDraft {
+  key: number;
+  varian: string;
+  modal: string;
+  harga_jual: string;
+  kode_produk: string;
+}
+
 const initialState: ActionResult = {};
+const OPERATOR_CHIPS = [
+  ...OPERATOR_STANDAR_SERPUL.map((o) => o.nama),
+  'PLN',
+  'Umum',
+];
 
 export function ProdukClient({ initialData }: ProdukClientProps) {
   const [showForm, setShowForm] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [kategoriFilter, setKategoriFilter] = useState<string>('Semua');
   const [query, setQuery] = useState('');
-  const [state, formAction, isPending] = useActionState(createProdukAction, initialState);
+
+  // Form state (3-step)
+  const [kategori, setKategori] = useState('Pulsa Reguler');
+  const [operator, setOperator] = useState('Telkomsel');
+  const [namaProduk, setNamaProduk] = useState('');
+  const [drafts, setDrafts] = useState<VariantDraft[]>([
+    { key: 1, varian: '', modal: '', harga_jual: '', kode_produk: '' },
+  ]);
+
+  // Edit varian inline
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const [state, formAction, isPending] = useActionState(
+    createProdukBatchAction,
+    initialState,
+  );
+  const [editState, editAction, isEditing] = useActionState(
+    updateProdukAction,
+    initialState,
+  );
+
+  useEffect(() => {
+    if (editState.success) {
+      setEditingId(null);
+    }
+  }, [editState]);
+
+  const kategoriTabs = useMemo(() => {
+    const cats = Array.from(new Set(initialData.map((p) => p.kategori)));
+    return ['Semua', ...cats];
+  }, [initialData]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return initialData;
-    return initialData.filter(
-      (p) =>
+    return initialData.filter((p) => {
+      if (kategoriFilter !== 'Semua' && p.kategori !== kategoriFilter) return false;
+      if (!q) return true;
+      return (
         p.nama.toLowerCase().includes(q) ||
         (p.varian ?? '').toLowerCase().includes(q) ||
         p.kategori.toLowerCase().includes(q) ||
         (p.operator ?? '').toLowerCase().includes(q) ||
-        (p.kode_produk ?? '').toLowerCase().includes(q),
-    );
-  }, [initialData, query]);
+        (p.kode_produk ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [initialData, kategoriFilter, query]);
 
-  // Kelompokkan varian di bawah Kategori + Nama Produk
   const grouped = useMemo(() => {
     const map = new Map<
       string,
@@ -58,272 +107,532 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
     return Array.from(map.values());
   }, [filtered]);
 
+  const addDraftRow = () => {
+    setDrafts((prev) => [
+      ...prev,
+      { key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' },
+    ]);
+  };
+
+  const removeDraftRow = (key: number) => {
+    setDrafts((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
+  };
+
+  const updateDraft = (key: number, field: keyof VariantDraft, val: string) => {
+    setDrafts((prev) => prev.map((r) => (r.key === key ? { ...r, [field]: val } : r)));
+  };
+
+  const openAddVarianForGroup = (group: {
+    kategori: string;
+    nama: string;
+    operator: string | null;
+  }) => {
+    setKategori(group.kategori);
+    setNamaProduk(group.nama);
+    setOperator(group.operator || 'Umum');
+    setDrafts([{ key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' }]);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const variantsJson = useMemo(
+    () =>
+      JSON.stringify(
+        drafts.map((d) => ({
+          varian: d.varian,
+          modal: Number(d.modal || 0),
+          harga_jual: Number(d.harga_jual || 0),
+          kode_produk: d.kode_produk,
+        })),
+      ),
+    [drafts],
+  );
+
   return (
-    <div className="space-y-5 p-4 md:p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900 sm:text-2xl">
-            Katalog Produk &amp; Varian
-          </h1>
-          <p className="text-xs text-slate-500 sm:text-sm">
-            Susun berdasarkan Kategori → Nama Produk → Varian (mis. Pulsa Telkomsel: 10.000, 15.000).
-          </p>
+    <div className="pb-24">
+      {/* Top Blue Header */}
+      <div className="bg-gradient-to-br from-[#0059AD] to-[#004182] px-4 pb-14 pt-5 text-white md:rounded-3xl md:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/dashboard"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
+              aria-label="Kembali ke Beranda"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </Link>
+            <div>
+              <h1 className="text-xl font-extrabold tracking-tight">Katalog Produk</h1>
+              <p className="text-xs text-blue-100">
+                {grouped.length} produk · {initialData.length} varian tersimpan
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!showForm) {
+                setNamaProduk('');
+                setDrafts([
+                  { key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' },
+                ]);
+              }
+              setShowForm((v) => !v);
+            }}
+            className="rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
+          >
+            {showForm ? 'Tutup' : '+ Produk Baru'}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowForm((v) => !v)}
-          className="rounded-xl bg-[#0059AD] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#004587]"
-        >
-          {showForm ? 'Tutup Form' : '+ Tambah Produk / Varian'}
-        </button>
+
+        {/* Category Pills */}
+        {kategoriTabs.length > 1 && (
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            {kategoriTabs.map((cat) => {
+              const active = kategoriFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setKategoriFilter(cat)}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95 ${
+                    active
+                      ? 'bg-white text-[#0059AD] shadow-xs'
+                      : 'text-white/85 hover:bg-white/10'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {showForm && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h2 className="mb-4 text-sm font-bold text-slate-900">
-            Tambah Produk &amp; Varian Baru
-          </h2>
-          <form action={formAction} className="space-y-4">
-            {state.error && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
-              >
-                {state.error}
-              </div>
-            )}
-            {state.success && (
-              <div
-                role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
-              >
-                {state.success}
-              </div>
-            )}
+      <div className="mx-4 -mt-9 space-y-4 md:mx-0">
+        {/* Form 3-Langkah Tambah Produk & Banyak Varian */}
+        {showForm && (
+          <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70 sm:p-5">
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Tambah Produk &amp; Varian
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Isi nama produk sekali, lalu tambahkan beberapa varian sekaligus.
+            </p>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Kategori (Layanan)
-                </label>
-                <select
-                  name="kategori"
-                  required
-                  className="w-full rounded-xl border border-slate-300 bg-[#F8FAFC] px-3 py-2 text-sm"
+            <form action={formAction} className="mt-4 space-y-4">
+              <input type="hidden" name="operator" value={operator} />
+              <input type="hidden" name="variantsJson" value={variantsJson} />
+
+              {state.error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
                 >
-                  {LAYANAN_STANDAR.map((l) => (
-                    <option key={l.nama} value={l.nama}>
-                      {l.nama}
-                    </option>
-                  ))}
-                </select>
+                  {state.error}
+                </div>
+              )}
+              {state.success && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+                >
+                  {state.success}
+                </div>
+              )}
+
+              {/* Langkah 1: Kategori & Operator */}
+              <div className="space-y-3 rounded-2xl bg-[#F8FAFC] p-3.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0059AD]">
+                  1. Kategori &amp; Operator
+                </p>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Kategori Layanan
+                  </label>
+                  <select
+                    name="kategori"
+                    value={kategori}
+                    onChange={(e) => setKategori(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#0059AD]"
+                  >
+                    {LAYANAN_STANDAR.map((l) => (
+                      <option key={l.nama} value={l.nama}>
+                        {l.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Pilih Operator
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {OPERATOR_CHIPS.map((op) => {
+                      const active = operator === op;
+                      return (
+                        <button
+                          key={op}
+                          type="button"
+                          onClick={() => setOperator(op)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                            active
+                              ? 'bg-[#0059AD] text-white shadow-xs'
+                              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          {op}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Nama Produk
-                </label>
+              {/* Langkah 2: Nama Produk */}
+              <div className="rounded-2xl bg-[#F8FAFC] p-3.5">
+                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0059AD]">
+                  2. Nama Produk
+                </p>
                 <input
                   type="text"
                   name="nama"
                   required
-                  placeholder="Contoh: Pulsa Telkomsel"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  value={namaProduk}
+                  onChange={(e) => setNamaProduk(e.target.value)}
+                  placeholder={`Contoh: ${
+                    kategori === 'Token Listrik'
+                      ? 'Token PLN'
+                      : `Pulsa ${operator === 'Umum' ? '' : operator}`.trim()
+                  }`}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-[#0059AD]"
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Varian
-                </label>
-                <input
-                  type="text"
-                  name="varian"
-                  required
-                  placeholder="Contoh: 10.000 / 15.000"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
+              {/* Langkah 3: Daftar Varian & Harga */}
+              <div className="space-y-2.5 rounded-2xl bg-[#F8FAFC] p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0059AD]">
+                    3. Daftar Varian &amp; Harga
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvanced((v) => !v)}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-[#0059AD]"
+                  >
+                    {showAdvanced ? 'Sembunyikan Kode' : '+ Kode Produk'}
+                  </button>
+                </div>
+
+                {drafts.map((row, idx) => {
+                  const modalNum = Number(row.modal || 0);
+                  const jualNum = Number(row.harga_jual || 0);
+                  const laba = jualNum - modalNum;
+                  return (
+                    <div
+                      key={row.key}
+                      className="rounded-xl border border-slate-200 bg-white p-3"
+                    >
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-slate-400">
+                          Varian #{idx + 1}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {jualNum > 0 && (
+                            <span
+                              className={`text-[11px] font-bold ${
+                                laba >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                              }`}
+                            >
+                              Laba {formatRupiah(laba)}
+                            </span>
+                          )}
+                          {drafts.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeDraftRow(row.key)}
+                              className="text-xs font-bold text-rose-500 hover:underline"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[10px] font-semibold text-slate-500">
+                            Varian
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={row.varian}
+                            onChange={(e) => updateDraft(row.key, 'varian', e.target.value)}
+                            placeholder="10.000"
+                            className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-bold outline-none focus:border-[#0059AD]"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[10px] font-semibold text-slate-500">
+                            Modal (Rp)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={row.modal}
+                            onChange={(e) => updateDraft(row.key, 'modal', e.target.value)}
+                            placeholder="10200"
+                            className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-bold outline-none focus:border-[#0059AD]"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[10px] font-semibold text-slate-500">
+                            Harga Jual
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            required
+                            value={row.harga_jual}
+                            onChange={(e) =>
+                              updateDraft(row.key, 'harga_jual', e.target.value)
+                            }
+                            placeholder="12000"
+                            className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-extrabold text-[#0059AD] outline-none focus:border-[#0059AD]"
+                          />
+                        </div>
+                      </div>
+
+                      {showAdvanced && (
+                        <div className="mt-2">
+                          <input
+                            type="text"
+                            value={row.kode_produk}
+                            onChange={(e) =>
+                              updateDraft(row.key, 'kode_produk', e.target.value)
+                            }
+                            placeholder="Kode Produk (opsional, mis. TSEL10)"
+                            className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-[#0059AD]"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={addDraftRow}
+                  className="w-full rounded-xl border border-dashed border-[#0059AD]/40 bg-white py-2 text-xs font-bold text-[#0059AD] transition hover:bg-[#EEF4FB] active:scale-[0.99]"
+                >
+                  + Tambah Baris Varian
+                </button>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Operator
-                </label>
-                <input
-                  type="text"
-                  name="operator"
-                  placeholder="Telkomsel / XL / PLN"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Harga Jual (Rp)
-                </label>
-                <input
-                  type="number"
-                  name="harga_jual"
-                  min={1}
-                  required
-                  placeholder="12000"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Modal (Rp)
-                </label>
-                <input
-                  type="number"
-                  name="modal"
-                  min={0}
-                  defaultValue={0}
-                  placeholder="10500"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Kode Produk
-                </label>
-                <input
-                  type="text"
-                  name="kode_produk"
-                  placeholder="TSEL10"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Kode Vendor
-                </label>
-                <input
-                  type="text"
-                  name="kode_vendor"
-                  placeholder="S10"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={isPending}
-                className="rounded-xl bg-[#0059AD] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#004587] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0059AD] py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:opacity-60"
               >
-                {isPending ? 'Menyimpan...' : 'Simpan Produk'}
+                {isPending && (
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
+                    <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
+                  </svg>
+                )}
+                {isPending
+                  ? 'Menyimpan...'
+                  : `Simpan ${drafts.length} Varian Produk`}
               </button>
-            </div>
-          </form>
+            </form>
+          </div>
+        )}
+
+        {/* Search */}
+        <div className="flex items-center gap-2.5 rounded-2xl bg-white px-4 py-3 shadow-xs">
+          <svg
+            className="h-4 w-4 shrink-0 text-slate-400"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari nama produk, varian, operator..."
+            className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
+          />
         </div>
-      )}
 
-      {/* Search */}
-      <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs font-semibold text-slate-500">
-          {grouped.length} grup produk · {filtered.length} total varian
-        </p>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama produk, varian, operator, atau kode..."
-          className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2 text-xs outline-none focus:border-[#0059AD] sm:w-72"
-        />
-      </div>
-
-      {/* Grouped Product & Variant Cards */}
-      {grouped.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-xs">
-          Belum ada produk tersimpan. Klik <strong>+ Tambah Produk / Varian</strong> untuk mulai.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {grouped.map((group) => {
-            const icon = getLayananIcon(group.kategori);
-            return (
-              <div
-                key={`${group.kategori}-${group.nama}`}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
-              >
-                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-                  <div className="flex items-center gap-2.5">
-                    {icon && (
-                      <img
-                        src={icon}
-                        alt=""
-                        className="h-7 w-7 rounded-lg bg-white p-1 object-contain ring-1 ring-slate-200/70"
-                      />
-                    )}
-                    <div>
-                      <h3 className="text-sm font-extrabold text-slate-900">{group.nama}</h3>
-                      <p className="text-[11px] font-medium text-slate-500">
-                        {group.kategori}
-                        {group.operator ? ` · ${group.operator}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-[#EEF4FB] px-2.5 py-0.5 text-[11px] font-bold text-[#0059AD]">
-                    {group.items.length} varian
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-100">
-                  {group.items.map((p) => (
-                    <div
-                      key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/60"
-                    >
+        {/* Grouped Product Cards */}
+        {grouped.length === 0 ? (
+          <div className="rounded-2xl bg-white p-10 text-center shadow-xs">
+            <p className="text-sm font-bold text-slate-700">Belum ada produk</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Ketuk tombol <strong>+ Produk Baru</strong> di kanan atas untuk mulai menambahkan produk &amp; varian.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {grouped.map((group) => {
+              const icon = getLayananIcon(group.kategori);
+              return (
+                <div
+                  key={`${group.kategori}-${group.nama}`}
+                  className="overflow-hidden rounded-2xl bg-white shadow-xs"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8FAFC] px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {icon && (
+                        <img
+                          src={icon}
+                          alt=""
+                          className="h-8 w-8 shrink-0 rounded-full bg-[#EEF4FB] p-1.5 object-contain"
+                        />
+                      )}
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-800">
-                          {p.varian ? `Varian ${p.varian}` : p.nama}
+                        <h3 className="truncate text-sm font-extrabold text-slate-900">
+                          {group.nama}
+                        </h3>
+                        <p className="text-[11px] font-medium text-slate-500">
+                          {group.kategori}
+                          {group.operator ? ` · ${group.operator}` : ''}
                         </p>
-                        <p className="text-[11px] text-slate-400">
-                          Modal: {formatRupiah(p.modal)} · Laba:{' '}
-                          <span className="font-semibold text-emerald-600">
-                            {formatRupiah(p.harga_jual - p.modal)}
-                          </span>
-                          {p.kode_produk ? ` · ${p.kode_produk}` : ''}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm font-extrabold text-[#0059AD]">
-                          {formatRupiah(p.harga_jual)}
-                        </span>
-                        <form action={toggleProdukAktifAction.bind(null, p.id, p.aktif)}>
-                          <button
-                            type="submit"
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                              p.aktif
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-slate-100 text-slate-500'
-                            }`}
-                          >
-                            {p.aktif ? 'Aktif' : 'Nonaktif'}
-                          </button>
-                        </form>
-                        <form action={deleteProdukAction.bind(null, p.id)}>
-                          <button
-                            type="submit"
-                            className="text-xs font-semibold text-rose-500 hover:underline"
-                          >
-                            Hapus
-                          </button>
-                        </form>
                       </div>
                     </div>
-                  ))}
+
+                    <button
+                      type="button"
+                      onClick={() => openAddVarianForGroup(group)}
+                      className="shrink-0 rounded-xl bg-[#EEF4FB] px-3 py-1.5 text-[11px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7] active:scale-95"
+                    >
+                      + Varian
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {group.items.map((p) => {
+                      const isEditingRow = editingId === p.id;
+                      return (
+                        <div key={p.id} className="px-4 py-3">
+                          {isEditingRow ? (
+                            <form action={editAction} className="space-y-2.5">
+                              <input type="hidden" name="id" value={p.id} />
+                              {editState.error && (
+                                <p className="text-xs text-rose-600">{editState.error}</p>
+                              )}
+                              <div className="grid grid-cols-3 gap-2">
+                                <input
+                                  type="text"
+                                  name="varian"
+                                  defaultValue={p.varian ?? p.nama}
+                                  placeholder="Varian"
+                                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
+                                />
+                                <input
+                                  type="number"
+                                  name="modal"
+                                  min={0}
+                                  defaultValue={p.modal}
+                                  placeholder="Modal"
+                                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
+                                />
+                                <input
+                                  type="number"
+                                  name="harga_jual"
+                                  min={1}
+                                  defaultValue={p.harga_jual}
+                                  placeholder="Jual"
+                                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold text-[#0059AD]"
+                                />
+                              </div>
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingId(null)}
+                                  className="rounded-lg px-3 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="submit"
+                                  disabled={isEditing}
+                                  className="rounded-lg bg-[#0059AD] px-3 py-1 text-xs font-bold text-white"
+                                >
+                                  {isEditing ? '...' : 'Simpan'}
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-900">
+                                  {p.varian ? p.varian : p.nama}
+                                </p>
+                                <p className="text-[11px] text-slate-400">
+                                  Modal {formatRupiah(p.modal)} ·{' '}
+                                  <span className="font-semibold text-emerald-600">
+                                    Laba {formatRupiah(p.harga_jual - p.modal)}
+                                  </span>
+                                  {p.kode_produk ? ` · ${p.kode_produk}` : ''}
+                                </p>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-2.5">
+                                <span className="text-sm font-extrabold text-[#0059AD]">
+                                  {formatRupiah(p.harga_jual)}
+                                </span>
+                                <form action={toggleProdukAktifAction.bind(null, p.id, p.aktif)}>
+                                  <button
+                                    type="submit"
+                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                      p.aktif
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-slate-100 text-slate-500'
+                                    }`}
+                                  >
+                                    {p.aktif ? 'Aktif' : 'Off'}
+                                  </button>
+                                </form>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingId(p.id)}
+                                  className="text-xs font-semibold text-slate-500 hover:text-[#0059AD]"
+                                >
+                                  Edit
+                                </button>
+                                <form action={deleteProdukAction.bind(null, p.id)}>
+                                  <button
+                                    type="submit"
+                                    className="text-xs font-semibold text-rose-500 hover:underline"
+                                  >
+                                    Hapus
+                                  </button>
+                                </form>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

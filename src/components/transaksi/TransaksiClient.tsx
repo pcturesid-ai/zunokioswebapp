@@ -14,12 +14,14 @@ import {
   getLayananIcon,
   getServiceInputConfig,
 } from '@/modules/layanan/constants';
-import { detectOperatorFromPhone } from '@/modules/layanan/operatorDetect';
+import { detectOperatorsFromPhone } from '@/modules/layanan/operatorDetect';
+import type { OperatorItem } from '@/modules/layanan/queries';
 import { formatRupiah, todayIso } from '@/lib/format';
 
 interface TransaksiClientProps {
   initialData: Transaksi[];
   produkList: Produk[];
+  operators?: OperatorItem[];
   initialKategori?: string;
   initialTab?: 'input' | 'riwayat';
 }
@@ -43,6 +45,7 @@ function formatDateHeading(isoDate: string, today: string): string {
 export function TransaksiClient({
   initialData,
   produkList,
+  operators = [],
   initialKategori,
   initialTab = 'riwayat',
 }: TransaksiClientProps) {
@@ -67,10 +70,12 @@ export function TransaksiClient({
   const today = todayIso();
   const serviceConfig = useMemo(() => getServiceInputConfig(kategori), [kategori]);
 
-  const detectedOperator = useMemo(() => {
-    if (jenisForm !== 'penjualan' || !serviceConfig.detectOperator) return null;
-    return detectOperatorFromPhone(nomor);
-  }, [jenisForm, serviceConfig.detectOperator, nomor]);
+  const detectedOperators = useMemo(() => {
+    if (jenisForm !== 'penjualan' || !serviceConfig.detectOperator) return [];
+    return detectOperatorsFromPhone(nomor, operators);
+  }, [jenisForm, serviceConfig.detectOperator, nomor, operators]);
+
+  const detectedOperator = detectedOperators.length > 0 ? detectedOperators.join(' / ') : null;
 
   const activeIcon =
     jenisForm === 'penjualan' ? getLayananIcon(kategori) : '/assets/icons/finance.png';
@@ -78,17 +83,20 @@ export function TransaksiClient({
   const productGroups = useMemo(() => {
     if (jenisForm !== 'penjualan') return [];
     const byKategori = produkList.filter((p) => p.aktif && p.kategori === kategori);
-    const byOperator = detectedOperator
-      ? byKategori.filter(
-          (p) =>
-            (p.operator ?? '').toLowerCase() === detectedOperator.toLowerCase() ||
-            p.nama.toLowerCase().includes(detectedOperator.toLowerCase()),
-        )
-      : byKategori;
+    const byOperator =
+      detectedOperators.length > 0
+        ? byKategori.filter((p) =>
+            detectedOperators.some(
+              (op) =>
+                (p.operator ?? '').toLowerCase() === op.toLowerCase() ||
+                p.nama.toLowerCase().includes(op.toLowerCase()),
+            ),
+          )
+        : byKategori;
 
     const list = byOperator.length > 0 ? byOperator : byKategori;
     return Array.from(new Set(list.map((p) => p.nama)));
-  }, [produkList, jenisForm, kategori, detectedOperator]);
+  }, [produkList, jenisForm, kategori, detectedOperators]);
 
   const effectiveGroup = useMemo(() => {
     if (productGroups.length === 0) return '';

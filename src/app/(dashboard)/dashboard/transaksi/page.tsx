@@ -1,5 +1,6 @@
 import { getTransaksiList } from '@/modules/transaksi/queries';
 import { getProdukList } from '@/modules/produk/queries';
+import { getLayananAndOperator } from '@/modules/layanan/queries';
 import { TransaksiClient } from '@/components/transaksi/TransaksiClient';
 
 export default async function TransaksiPage({
@@ -8,9 +9,10 @@ export default async function TransaksiPage({
   searchParams: Promise<{ kategori?: string; new?: string }>;
 }) {
   const params = await searchParams;
-  const [transaksi, produk] = await Promise.all([
+  const [transaksi, produk, { operators }] = await Promise.all([
     getTransaksiList(300),
     getProdukList(),
+    getLayananAndOperator(),
   ]);
 
   const initialTab = params.kategori || params.new === '1' ? 'input' : 'riwayat';
@@ -19,6 +21,7 @@ export default async function TransaksiPage({
     <TransaksiClient
       initialData={transaksi}
       produkList={produk}
+      operators={operators}
       initialKategori={params.kategori}
       initialTab={initialTab}
     />

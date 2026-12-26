@@ -1,0 +1,145 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { env } from '@/lib/env';
+
+export interface AuthActionState {
+  error?: string;
+  success?: string;
+}
+
+export async function loginAction(
+  _prevState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!env.supabaseUrl || !env.supabaseAnonKey) {
+    return { error: 'Konfigurasi Supabase (.env.local) belum diisi.' };
+  }
+
+  const email = String(formData.get('email') ?? '').trim();
+  const password = String(formData.get('password') ?? '');
+
+  if (!email || !password) {
+    return { error: 'Email dan kata sandi wajib diisi.' };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  redirect('/dashboard');
+}
+
+export async function registerAction(
+  _prevState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!env.supabaseUrl || !env.supabaseAnonKey) {
+    return { error: 'Konfigurasi Supabase (.env.local) belum diisi.' };
+  }
+
+  const namaKios = String(formData.get('namaKios') ?? '').trim();
+  const email = String(formData.get('email') ?? '').trim();
+  const password = String(formData.get('password') ?? '');
+
+  if (!namaKios || !email || !password) {
+    return { error: 'Nama kios, email, dan kata sandi wajib diisi.' };
+  }
+
+  if (password.length < 6) {
+    return { error: 'Kata sandi minimal 6 karakter.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { nama_kios: namaKios },
+    },
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  if (data.session && data.user) {
+    const { data: kiosRow, error: kiosError } = await supabase
+      .from('kios')
+      .insert({ nama: namaKios, owner_id: data.user.id })
+      .select('id')
+      .single();
+
+    if (!kiosError && kiosRow) {
+      await supabase.from('kios_members').insert({
+        kios_id: kiosRow.id,
+        user_id: data.user.id,
+        role: 'owner',
+      });
+    }
+
+    redirect('/dashboard');
+  }
+
+  return {
+    success:
+      'Akun berhasil dibuat. Silakan cek email kamu untuk konfirmasi sebelum masuk.',
+  };
+}
+
+export async function createKiosAction(
+  _prevState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const namaKios = String(formData.get('namaKios') ?? '').trim();
+  if (!namaKios) {
+    return { error: 'Nama kios wajib diisi.' };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect('/login');
+  }
+
+  const { data: kiosRow, error: kiosError } = await supabase
+    .from('kios')
+    .insert({ nama: namaKios, owner_id: user.id })
+    .select('id')
+    .single();
+
+  if (kiosError || !kiosRow) {
+    return {
+      error:
+        kiosError?.message ??
+        'Gagal membuat kios. Pastikan migrasi 010_tenants_and_members.sql sudah diterapkan.',
+    };
+  }
+
+  const { error: memberError } = await supabase.from('kios_members').insert({
+    kios_id: kiosRow.id,
+    user_id: user.id,
+    role: 'owner',
+  });
+
+  if (memberError) {
+    return { error: memberError.message };
+  }
+
+  revalidatePath('/dashboard');
+  return { success: 'Kios berhasil dibuat!' };
+}
+
+export async function logoutAction(): Promise<void> {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect('/login');
+}

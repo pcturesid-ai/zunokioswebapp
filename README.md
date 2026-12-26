@@ -1,27 +1,29 @@
-# Pembukuan Zuno Kios
+# Zuno Kios Web App (SaaS)
 
-Aplikasi pembukuan harian untuk konter pulsa Zuno Kios: catat penjualan layanan (pulsa, paket data, token listrik, dan lainnya), pengeluaran, lalu pantau omzet, laba, grafik 7 hari, dan kalender transaksi.
+Aplikasi pembukuan & manajemen konter pulsa Zuno Kios berbasis **Next.js (App Router) + TypeScript + Supabase (PostgreSQL)**.
 
-## Menjalankan
+## Menjalankan di Lokal
 
-Ini situs statis tanpa build. Buka `index.html` di browser, atau hosting seperti GitHub Pages atau Vercel dengan root di folder ini.
+1. Salin `.env.example` menjadi `.env.local` dan isi kredensial Supabase.
+2. Instal dependensi dan jalankan dev server:
+   ```bash
+   npm install
+   npm run dev
+   ```
 
-## Data dan login
+## Struktur Proyek
 
-- Backend: Supabase project `zunokios` (region ap-southeast-1).
-- Login memakai email dan kata sandi (Supabase Auth). Kalau konfirmasi email aktif, pengguna baru harus klik tautan di email dulu.
-- Tabel `transaksi` dilindungi Row Level Security: tiap pengguna hanya bisa membaca dan mengubah data miliknya sendiri.
-- Skema: `supabase/migrations/` (SQL yang sudah diterapkan ke project).
+- `src/app/(marketing)`: Halaman publik (landing page & harga paket langganan).
+- `src/app/(auth)`: Halaman login & registrasi.
+- `src/app/(dashboard)/dashboard`: Halaman aplikasi utama (ringkasan, transaksi, produk, layanan, billing).
+- `src/app/api`: Endpoint server (`/api/health`, `/api/webhooks/payment`).
+- `src/lib`: Klien Supabase (`client`, `server`, `admin`), env helper, dan auth guard.
+- `src/modules`: Tipe dan logika bisnis per domain (`transaksi`, `produk`, `layanan`, `billing`).
+- `src/components`: Komponen UI reusable.
+- `public/assets`: Logo, ikon PWA, dan 24 ikon layanan konter.
+- `supabase/migrations`: Skema SQL (`001`–`009` lama + `010`–`011` draft SaaS multi-tenant & billing).
 
-## Struktur (MVC)
+## Deploy
 
-- `index.html`: markup halaman dan urutan pemanggilan script.
-- `css/style.css`: seluruh gaya, termasuk warna brand dan mode gelap.
-- `js/model.js`: **Model**. Koneksi Supabase, sesi login, data transaksi, dan perhitungan omzet, laba, serta pengeluaran. Tidak menyentuh DOM.
-- `js/view.js`: **View**. Menyusun dan menampilkan kartu ringkasan, grafik, daftar, kalender, dan form.
-- `js/controller.js`: **Controller**. Menangani login, klik, isian form, filter, undo, dan navigasi, lalu memanggil Model dan View.
-- `js/app.js`: titik masuk. Menjalankan View lalu Controller.
-- `assets/logo-*.png`: logo Zuno Kios dari file asli, sudah diperkecil.
-- `assets/icons/*.png`: ikon layanan untuk pilihan kategori dan daftar transaksi.
-
-Warna brand: biru `#0059AD` dan kuning `#FFC107`.
+- **Vercel**: Langsung hubungkan repo dan set environment variables dari `.env.example`.
+- **VPS / Docker**: `next.config.ts` sudah memakai `output: 'standalone'` sehingga siap di-containerize dan dipindah ke VPS kapan saja.

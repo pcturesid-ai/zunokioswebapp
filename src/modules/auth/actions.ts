@@ -135,7 +135,64 @@ export async function createKiosAction(
   }
 
   revalidatePath('/dashboard');
+  revalidatePath('/dashboard/billing');
   return { success: 'Kios berhasil dibuat!' };
+}
+
+export async function updateKiosNameAction(
+  _prevState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const namaKios = String(formData.get('namaKios') ?? '').trim();
+  const kiosId = String(formData.get('kiosId') ?? '').trim();
+
+  if (!namaKios) {
+    return { error: 'Nama konter wajib diisi.' };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect('/login');
+  }
+
+  if (!kiosId) {
+    const { data: kiosRow, error: kiosError } = await supabase
+      .from('kios')
+      .insert({ nama: namaKios, owner_id: user.id })
+      .select('id')
+      .single();
+
+    if (kiosError || !kiosRow) {
+      return { error: kiosError?.message ?? 'Gagal membuat kios.' };
+    }
+
+    const { error: memberError } = await supabase.from('kios_members').insert({
+      kios_id: kiosRow.id,
+      user_id: user.id,
+      role: 'owner',
+    });
+
+    if (memberError) {
+      return { error: memberError.message };
+    }
+  } else {
+    const { error } = await supabase
+      .from('kios')
+      .update({ nama: namaKios })
+      .eq('id', kiosId);
+
+    if (error) {
+      return { error: error.message };
+    }
+  }
+
+  revalidatePath('/dashboard');
+  revalidatePath('/dashboard/billing');
+  return { success: 'Nama konter berhasil disimpan!' };
 }
 
 export async function logoutAction(): Promise<void> {

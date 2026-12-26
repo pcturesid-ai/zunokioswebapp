@@ -31,6 +31,11 @@ create policy "kios_insert_owner" on public.kios
   for insert to authenticated
   with check (owner_id = (select auth.uid()));
 
+create policy "kios_update_owner" on public.kios
+  for update to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+
 create policy "kios_members_select_own" on public.kios_members
   for select to authenticated
   using (user_id = (select auth.uid()));

@@ -9,6 +9,7 @@ export async function createProdukAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const nama = String(formData.get('nama') ?? '').trim();
+  const varian = String(formData.get('varian') ?? '').trim() || null;
   const kategori = String(formData.get('kategori') ?? '').trim();
   const operator = String(formData.get('operator') ?? '').trim() || null;
   const sub = String(formData.get('sub') ?? '').trim() || null;
@@ -27,6 +28,7 @@ export async function createProdukAction(
   const supabase = await createClient();
   const { error } = await supabase.from('produk').insert({
     nama,
+    varian,
     kategori,
     operator,
     sub,
@@ -42,17 +44,20 @@ export async function createProdukAction(
   }
 
   revalidatePath('/dashboard/produk');
-  return { success: 'Produk berhasil ditambahkan.' };
+  revalidatePath('/dashboard/transaksi');
+  return { success: 'Produk & varian berhasil ditambahkan.' };
 }
 
 export async function toggleProdukAktifAction(id: number, aktif: boolean): Promise<void> {
   const supabase = await createClient();
   await supabase.from('produk').update({ aktif: !aktif }).eq('id', id);
   revalidatePath('/dashboard/produk');
+  revalidatePath('/dashboard/transaksi');
 }
 
 export async function deleteProdukAction(id: number): Promise<void> {
   const supabase = await createClient();
   await supabase.from('produk').delete().eq('id', id);
   revalidatePath('/dashboard/produk');
+  revalidatePath('/dashboard/transaksi');
 }

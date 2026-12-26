@@ -3,6 +3,7 @@ export interface Produk {
   user_id: string;
   kios_id?: string | null;
   nama: string;
+  varian: string | null;
   kategori: string;
   operator: string | null;
   sub: string | null;

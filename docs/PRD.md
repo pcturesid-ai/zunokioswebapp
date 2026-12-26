@@ -55,10 +55,13 @@ Aplikasi ini dirancang agar pemilik konter dapat mencatat transaksi harian denga
 - Grid ikon layanan populer (`/assets/icons/*.png`) yang langsung mengarah ke form input transaksi layanan tersebut.
 - Grafik omzet & laba 7 hari terakhir serta daftar transaksi terbaru.
 
-### 4.3 Kasir & Transaksi
+### 4.3 Kasir & Transaksi (Pengalaman Seperti Aplikasi Pulsa Asli)
 - Mode **Penjualan** & **Pengeluaran**.
-- Input cepat **Nomor HP / ID Pelanggan**, pilih layanan, pilih cepat dari katalog produk (otomatis isi harga jual & modal), atau input manual.
-- **Status Pembayaran:** `Lunas` atau `Kasbon (Hutang)`.
+- **Alur Transaksi Cepat:**
+  1. Pilih layanan dari Home (mis. `Pulsa Reguler`, `Paket Data`, `Token Listrik`).
+  2. Ketik **Nomor HP / ID Pelanggan** — sistem otomatis mendeteksi operator dari prefix nomor HP Indonesia (Telkomsel, XL, Axis, Indosat, Tri, Smartfren).
+  3. Pilih **Nama Produk** (mis. `Pulsa Telkomsel`) lalu tap kartu **Varian** (`10.000`, `15.000`, `50.000`) yang langsung menampilkan harga jual.
+  4. Konfirmasi pembayaran (**Lunas** atau **Kasbon**), lalu simpan.
 - **Struk Transaksi:**
   - Cetak struk ke printer thermal Bluetooth (Web Bluetooth API) / Print PDF browser.
   - Tombol **Bagikan Struk ke WhatsApp** dengan format rapi (Nama Kios, Tanggal, Layanan, Nomor Tujuan, Harga).
@@ -69,9 +72,13 @@ Aplikasi ini dirancang agar pemilik konter dapat mencatat transaksi harian denga
 - Tombol **Tandai Lunas / Catat Cicilan** dengan riwayat pembayaran.
 
 ### 4.5 Katalog Produk, Layanan & Operator
-- Kelola daftar layanan (termasuk preset 24 layanan standar konter) dan operator.
-- Kelola produk (nama, layanan, operator, sub-kategori, harga jual, modal, kode produk, status aktif/nonaktif).
-- Edit & hapus produk.
+- Kelola daftar layanan/kategori (termasuk preset 24 layanan standar konter) dan operator.
+- Struktur katalog produk berhierarki rapi:
+  - **Kategori (Layanan):** mis. `Pulsa Reguler`, `Paket Data`, `Token Listrik`.
+  - **Nama Produk:** mis. `Pulsa Telkomsel`, `Freedom Internet`, `Token PLN`.
+  - **Varian:** mis. `10.000`, `15.000`, `25.000`, `50.000` (masing-masing memiliki harga jual, modal, kode produk, dan status aktif/nonaktif).
+- Tampilan katalog mengelompokkan varian di bawah **Nama Produk** agar mudah dicari dan dipilih saat transaksi.
+- Edit & hapus produk/varian.
 
 ### 4.6 Kalender Transaksi & Ekspor Laporan
 - Tampilan **Kalender Bulanan**: klik tanggal tertentu untuk melihat daftar transaksi, omzet, pengeluaran, dan laba pada tanggal tersebut.

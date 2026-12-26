@@ -129,7 +129,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
         <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
           {/* 2-Column Omzet & Laba */}
           <div className="grid grid-cols-2 gap-3 pb-3.5">
-            <div className="border-r border-slate-100 pr-2">
+            <div className="min-w-0 border-r border-slate-100 pr-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                 <span>Omzet Hari Ini</span>
                 <button
@@ -144,7 +144,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
                   </svg>
                 </button>
               </div>
-              <p className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">
+              <p className="mt-1 truncate text-lg font-extrabold tabular-nums text-slate-900 sm:text-2xl">
                 {mask(stats.omzetHariIni)}
               </p>
               <Link
@@ -155,9 +155,9 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
               </Link>
             </div>
 
-            <div className="pl-2">
+            <div className="min-w-0 pl-2">
               <p className="text-xs font-medium text-slate-500">Laba Hari Ini</p>
-              <p className="mt-1 text-xl font-extrabold text-[#0059AD] sm:text-2xl">
+              <p className="mt-1 truncate text-lg font-extrabold tabular-nums text-[#0059AD] sm:text-2xl">
                 {mask(stats.labaHariIni)}
               </p>
               <Link

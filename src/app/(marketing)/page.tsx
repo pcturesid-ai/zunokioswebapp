@@ -57,7 +57,7 @@ export default function MarketingHomePage() {
             </Link>
             <Link
               href="/register"
-              className="rounded-xl bg-brand-blue px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-blue-dark sm:text-sm"
+              className="rounded-xl border border-transparent bg-brand-blue px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-blue-dark sm:text-sm"
             >
               Daftar Gratis
             </Link>
@@ -84,7 +84,7 @@ export default function MarketingHomePage() {
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href="/register"
-              className="w-full rounded-xl bg-brand-blue px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-blue-dark sm:w-auto"
+              className="w-full rounded-xl border border-transparent bg-brand-blue px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-blue-dark sm:w-auto"
             >
               Mulai Gratis Sekarang
             </Link>

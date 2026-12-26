@@ -210,6 +210,27 @@ export function AkunClient({
             </button>
 
             <Link
+              href="/dashboard/produk"
+              className="flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
+            >
+              <div className="flex items-center gap-3.5">
+                <span className="text-[#0059AD]">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                  </svg>
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">Katalog Produk &amp; Varian</p>
+                  <p className="text-xs text-slate-500">Atur produk, harga jual &amp; modal ({totalProduk} item)</p>
+                </div>
+              </div>
+              <span className="text-slate-400">›</span>
+            </Link>
+
+            <Link
               href="/dashboard/layanan"
               className="flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
             >

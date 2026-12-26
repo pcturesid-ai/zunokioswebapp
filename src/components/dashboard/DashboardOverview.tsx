@@ -172,7 +172,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
           {/* 3 Quick Action Pills */}
           <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
             <Link
-              href="/dashboard/transaksi"
+              href="/dashboard/rekap"
               className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold text-slate-800 transition-all duration-150 hover:bg-slate-50 active:scale-95 active:bg-slate-100"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0059AD] text-white">

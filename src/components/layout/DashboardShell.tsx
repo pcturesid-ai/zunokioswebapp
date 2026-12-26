@@ -29,19 +29,13 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
           <path d="M8 8h8M8 12h8M8 16h5" />
         </svg>
       );
-    case 'produk':
+    case 'rekap':
       return (
         <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </svg>
-      );
-    case 'layanan':
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+          <path d="M3 3v18h18" />
+          <path d="M7 16v-4" />
+          <path d="M12 16V8" />
+          <path d="M17 16v-6" />
         </svg>
       );
     default:
@@ -64,11 +58,10 @@ function MiniSpinner() {
 }
 
 const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Home', icon: 'home' },
-  { href: '/dashboard/transaksi', label: 'Transaksi', icon: 'transaksi' },
-  { href: '/dashboard/produk', label: 'Produk', icon: 'produk' },
-  { href: '/dashboard/layanan', label: 'Layanan', icon: 'layanan' },
-  { href: '/dashboard/billing', label: 'Akun', icon: 'billing' },
+  { href: '/dashboard', label: 'Beranda', sidebarLabel: 'Beranda', icon: 'home' },
+  { href: '/dashboard/transaksi', label: 'Riwayat', sidebarLabel: 'Riwayat Transaksi', icon: 'transaksi' },
+  { href: '/dashboard/rekap', label: 'Rekap', sidebarLabel: 'Rekap', icon: 'rekap' },
+  { href: '/dashboard/billing', label: 'Akun', sidebarLabel: 'Akun', icon: 'billing' },
 ];
 
 export function DashboardShell({
@@ -139,7 +132,7 @@ export function DashboardShell({
                 ) : (
                   <NavIcon name={item.icon} active={active} />
                 )}
-                <span>{item.label}</span>
+                <span>{item.sidebarLabel}</span>
               </Link>
             );
           })}
@@ -165,7 +158,7 @@ export function DashboardShell({
         </main>
       </div>
 
-      {/* Bottom Navigation Mobile (gaya PPOB dengan animasi tap & spinner) */}
+      {/* Bottom Navigation Mobile (4 menu: Beranda, Riwayat, Rekap, Akun) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-2 pb-1.5 pt-1.5 backdrop-blur shadow-[0_-4px_20px_rgba(0,0,0,0.04)] md:hidden">
         {NAV_ITEMS.map((item) => {
           const active = isActive(item.href);
@@ -180,7 +173,7 @@ export function DashboardShell({
               }`}
             >
               <span
-                className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-200 ${
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
                   active ? 'bg-[#EEF4FB]' : ''
                 }`}
               >

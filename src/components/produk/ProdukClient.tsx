@@ -6,9 +6,11 @@ import type { Produk } from '@/modules/produk/types';
 import {
   createProdukBatchAction,
   deleteProdukAction,
+  seedProdukStandarAction,
   toggleProdukAktifAction,
   updateProdukAction,
 } from '@/modules/produk/actions';
+import { PRODUK_STANDAR } from '@/modules/produk/defaults';
 import type { ActionResult } from '@/modules/transaksi/actions';
 import { LAYANAN_STANDAR, getLayananIcon } from '@/modules/layanan/constants';
 import { OPERATOR_STANDAR_SERPUL } from '@/modules/layanan/operatorDetect';
@@ -59,6 +61,10 @@ export function ProdukClient({
     updateProdukAction,
     initialState,
   );
+  const [seedState, seedAction, isSeeding] = useActionState(
+    seedProdukStandarAction,
+    initialState,
+  );
 
   // Gabungkan layanan & operator standar dengan yang ditambahkan user di /dashboard/layanan
   const layananOptions = useMemo(() => {
@@ -85,6 +91,12 @@ export function ProdukClient({
       setNotice(state.success);
     }
   }, [state]);
+
+  useEffect(() => {
+    if (seedState.success) {
+      setNotice(seedState.success);
+    }
+  }, [seedState]);
 
   useEffect(() => {
     if (editState.success) {
@@ -256,6 +268,14 @@ export function ProdukClient({
             >
               ×
             </button>
+          </div>
+        )}
+        {seedState.error && !showForm && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 shadow-xs"
+          >
+            {seedState.error}
           </div>
         )}
 
@@ -492,6 +512,35 @@ export function ProdukClient({
           </div>
         )}
 
+        {/* Quick Seed Banner for Default Products */}
+        {!showForm && initialData.length < PRODUK_STANDAR.length && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-white px-4 py-3 shadow-xs">
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-slate-900">
+                Isi Produk Konter Otomatis
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Tambahkan {PRODUK_STANDAR.length} produk standar (Pulsa 7 operator, Data, Token PLN, E-Wallet). Produk yang sudah ada tidak terduplikat.
+              </p>
+            </div>
+            <form action={seedAction} className="shrink-0">
+              <button
+                type="submit"
+                disabled={isSeeding}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0059AD] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#004587] active:scale-95 disabled:opacity-60"
+              >
+                {isSeeding && (
+                  <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
+                    <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
+                  </svg>
+                )}
+                {isSeeding ? 'Mengisi...' : '+ Isi Standar'}
+              </button>
+            </form>
+          </div>
+        )}
+
         {/* Search */}
         <div className="flex items-center gap-2.5 rounded-2xl bg-white px-4 py-3 shadow-xs">
           <svg
@@ -515,11 +564,36 @@ export function ProdukClient({
 
         {/* Grouped Product Cards */}
         {grouped.length === 0 ? (
-          <div className="rounded-2xl bg-white p-10 text-center shadow-xs">
-            <p className="text-sm font-bold text-slate-700">Belum ada produk</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Ketuk tombol <strong>+ Produk Baru</strong> di kanan atas untuk mulai menambahkan produk &amp; varian.
+          <div className="rounded-2xl bg-white p-8 text-center shadow-xs">
+            <p className="text-sm font-extrabold text-slate-800">
+              {query || kategoriFilter !== 'Semua'
+                ? 'Produk tidak ditemukan'
+                : 'Belum ada produk di katalog'}
             </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {query || kategoriFilter !== 'Semua'
+                ? 'Coba ubah kata kunci pencarian atau pilih tab kategori lain.'
+                : 'Isi katalog otomatis dengan daftar produk konter standar atau buat manual via + Produk Baru.'}
+            </p>
+            {!query && kategoriFilter === 'Semua' && (
+              <form action={seedAction} className="mt-4 inline-block">
+                <button
+                  type="submit"
+                  disabled={isSeeding}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-[#0059AD] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-95 disabled:opacity-60"
+                >
+                  {isSeeding && (
+                    <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
+                      <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
+                    </svg>
+                  )}
+                  {isSeeding
+                    ? 'Mengisi Produk Standar...'
+                    : `+ Isi Produk Standar (${PRODUK_STANDAR.length})`}
+                </button>
+              </form>
+            )}
           </div>
         ) : (
           <div className="space-y-4">

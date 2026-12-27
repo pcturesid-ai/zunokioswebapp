@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import type { ActionResult } from '@/modules/transaksi/actions';
+import { PRODUK_STANDAR } from './defaults';
 
 export async function createProdukBatchAction(
   _prev: ActionResult,
@@ -133,4 +134,50 @@ export async function deleteProdukAction(id: number): Promise<void> {
   revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/transaksi');
   revalidatePath('/dashboard/kasir');
+}
+
+export async function seedProdukStandarAction(
+  _prev?: ActionResult,
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: existing, error: fetchError } = await supabase
+    .from('produk')
+    .select('kategori,nama,varian');
+
+  if (fetchError) {
+    return { error: fetchError.message };
+  }
+
+  const existingKeys = new Set(
+    (existing ?? []).map((r) =>
+      `${String(r.kategori).toLowerCase()}__${String(r.nama).trim().toLowerCase()}__${String(r.varian ?? '').trim().toLowerCase()}`,
+    ),
+  );
+
+  const missing = PRODUK_STANDAR.filter((item) => {
+    const key = `${item.kategori.toLowerCase()}__${item.nama.toLowerCase()}__${item.varian.toLowerCase()}`;
+    return !existingKeys.has(key);
+  }).map((item) => ({
+    kategori: item.kategori,
+    operator: item.operator,
+    nama: item.nama,
+    varian: item.varian,
+    modal: item.modal,
+    harga_jual: item.harga_jual,
+    aktif: true,
+  }));
+
+  if (missing.length === 0) {
+    return { success: 'Semua produk standar sudah tersedia di katalog kamu.' };
+  }
+
+  const { error } = await supabase.from('produk').insert(missing);
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath('/dashboard/produk');
+  revalidatePath('/dashboard/transaksi');
+  revalidatePath('/dashboard/kasir');
+  return { success: `${missing.length} produk & varian standar berhasil ditambahkan.` };
 }

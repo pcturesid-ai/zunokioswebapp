@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { env } from '@/lib/env';
+import { PRODUK_STANDAR } from '@/modules/produk/defaults';
 
 export interface AuthActionState {
   error?: string;
@@ -25,6 +26,28 @@ function mapAuthError(msg: string): string {
     return 'Kata sandi minimal 6 karakter.';
   }
   return msg;
+}
+
+async function seedDefaultProductsIfEmpty(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<void> {
+  const { count } = await supabase
+    .from('produk')
+    .select('id', { count: 'exact', head: true });
+
+  if (count === 0) {
+    await supabase.from('produk').insert(
+      PRODUK_STANDAR.map((item) => ({
+        kategori: item.kategori,
+        operator: item.operator,
+        nama: item.nama,
+        varian: item.varian,
+        modal: item.modal,
+        harga_jual: item.harga_jual,
+        aktif: true,
+      })),
+    );
+  }
 }
 
 export async function loginAction(
@@ -98,6 +121,7 @@ export async function registerAction(
         user_id: data.user.id,
         role: 'owner',
       });
+      await seedDefaultProductsIfEmpty(supabase);
     }
 
     redirect('/dashboard');
@@ -151,7 +175,10 @@ export async function createKiosAction(
     return { error: memberError.message };
   }
 
+  await seedDefaultProductsIfEmpty(supabase);
+
   revalidatePath('/dashboard');
+  revalidatePath('/dashboard/produk');
   revalidatePath('/dashboard/billing');
   return { success: 'Kios berhasil dibuat!' };
 }
@@ -196,6 +223,8 @@ export async function updateKiosNameAction(
     if (memberError) {
       return { error: memberError.message };
     }
+
+    await seedDefaultProductsIfEmpty(supabase);
   } else {
     const { error } = await supabase
       .from('kios')

@@ -1,9 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useMemo, useRef, useState } from 'react';
 import type { Transaksi } from '@/modules/transaksi/types';
-import { formatJamWib, formatRupiah, formatTanggalPanjang, todayIso } from '@/lib/format';
+import { formatJamWib, formatRupiah, formatTanggalPanjang } from '@/lib/format';
 import { DetailTransaksiModal } from './DetailTransaksiModal';
 
 interface TransaksiClientProps {
@@ -11,23 +10,12 @@ interface TransaksiClientProps {
   kiosNama?: string | null;
 }
 
-function formatDateHeading(isoDate: string, today: string): string {
-  if (isoDate === today) return 'Hari Ini';
-  const [y, m, d] = today.split('-').map(Number);
-  const yesterdayDt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) - 1));
-  const yesterdayIso = `${yesterdayDt.getUTCFullYear()}-${String(
-    yesterdayDt.getUTCMonth() + 1,
-  ).padStart(2, '0')}-${String(yesterdayDt.getUTCDate()).padStart(2, '0')}`;
-  if (isoDate === yesterdayIso) return 'Kemarin';
-  return formatTanggalPanjang(isoDate);
-}
-
 export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps) {
   const [filterJenis, setFilterJenis] = useState<'semua' | 'penjualan' | 'pengeluaran'>('semua');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState<Transaksi | null>(null);
-
-  const today = todayIso();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const { groupedHistory, totalFiltered, labaFiltered } = useMemo(() => {
     const q = historyQuery.trim().toLowerCase();
@@ -37,7 +25,8 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
       return (
         t.kategori.toLowerCase().includes(q) ||
         t.ket.toLowerCase().includes(q) ||
-        (t.nomor ?? '').toLowerCase().includes(q)
+        (t.nomor ?? '').toLowerCase().includes(q) ||
+        String(t.id).includes(q)
       );
     });
 
@@ -64,87 +53,153 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
       labaFiltered: laba,
       groupedHistory: Array.from(groups.entries()).map(([tgl, items]) => ({
         tgl,
-        heading: formatDateHeading(tgl, today),
+        heading: formatTanggalPanjang(tgl),
         items,
       })),
     };
-  }, [initialData, filterJenis, historyQuery, today]);
+  }, [initialData, filterJenis, historyQuery]);
+
+  const toggleSearch = () => {
+    if (searchOpen) {
+      setHistoryQuery('');
+      setSearchOpen(false);
+    } else {
+      setSearchOpen(true);
+      window.setTimeout(() => searchInputRef.current?.focus(), 40);
+    }
+  };
 
   return (
     <div className="pb-24 print:pb-0">
       <div className={selectedItem ? 'print:hidden' : ''}>
-        {/* Top Blue Header */}
-        <div className="bg-gradient-to-br from-[#0059AD] via-[#004D97] to-[#003D7A] px-4 pb-6 pt-5 text-white md:rounded-3xl md:px-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-extrabold tracking-tight">Riwayat Transaksi</h1>
-              <p className="mt-0.5 text-xs text-blue-100">
-                Ketuk transaksi untuk lihat struk, bagikan, atau hapus
-              </p>
-            </div>
-            <Link
-              href="/dashboard/kasir"
-              className="rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
-            >
-              + Catat
-            </Link>
-          </div>
+        {/* Curved Blue Header with Subtle Pattern */}
+        <div className="relative overflow-hidden rounded-b-[28px] bg-gradient-to-br from-[#0059AD] via-[#004D97] to-[#003D7A] px-4 pb-5 pt-5 text-white shadow-sm md:rounded-3xl md:px-6">
+          {/* Subtle decorative geometric pattern */}
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.09]"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <pattern
+                id="zk-riwayat-motif"
+                width="48"
+                height="48"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="24" cy="24" r="16" fill="none" stroke="white" strokeWidth="1.5" />
+                <circle cx="0" cy="0" r="16" fill="none" stroke="white" strokeWidth="1.5" />
+                <circle cx="48" cy="0" r="16" fill="none" stroke="white" strokeWidth="1.5" />
+                <circle cx="0" cy="48" r="16" fill="none" stroke="white" strokeWidth="1.5" />
+                <circle cx="48" cy="48" r="16" fill="none" stroke="white" strokeWidth="1.5" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#zk-riwayat-motif)" />
+          </svg>
 
-          {/* Filter Pills inside Header */}
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-            {(
-              [
-                { key: 'semua', label: 'SEMUA' },
-                { key: 'penjualan', label: 'PENJUALAN' },
-                { key: 'pengeluaran', label: 'PENGELUARAN' },
-              ] as const
-            ).map((tab) => {
-              const active = filterJenis === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setFilterJenis(tab.key)}
-                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold tracking-wide transition active:scale-95 ${
-                    active
-                      ? 'bg-white text-[#0059AD] shadow-xs'
-                      : 'text-white/85 hover:bg-white/10 hover:text-white'
-                  }`}
+          <div className="relative z-10">
+            <div className="flex items-center justify-between gap-3">
+              <h1 className="text-xl font-extrabold tracking-tight">Riwayat Transaksi</h1>
+              <button
+                type="button"
+                onClick={toggleSearch}
+                aria-label={searchOpen ? 'Tutup pencarian' : 'Cari transaksi'}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/15 active:scale-90"
+              >
+                {searchOpen ? (
+                  <svg
+                    className="h-5 w-5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  >
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                ) : (
+                  <svg
+                    className="h-5 w-5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  >
+                    <circle cx="11" cy="11" r="7.5" />
+                    <path d="m20.5 20.5-4-4" />
+                  </svg>
+                )}
+              </button>
+            </div>
+
+            {searchOpen && (
+              <div className="mt-3 flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 text-slate-800 shadow-sm animate-zk-fade-in">
+                <svg
+                  className="h-4 w-4 shrink-0 text-slate-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
                 >
-                  {tab.label}
-                </button>
-              );
-            })}
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder="Cari nomor tujuan, produk, atau #ID..."
+                  className="w-full bg-transparent text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400"
+                />
+                {historyQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryQuery('')}
+                    className="text-xs font-bold text-slate-400 hover:text-slate-600"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Filter Pills */}
+            <div className="mt-4 flex gap-2 overflow-x-auto pb-0.5">
+              {(
+                [
+                  { key: 'semua', label: 'SEMUA' },
+                  { key: 'penjualan', label: 'PENJUALAN' },
+                  { key: 'pengeluaran', label: 'PENGELUARAN' },
+                ] as const
+              ).map((tab) => {
+                const active = filterJenis === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setFilterJenis(tab.key)}
+                    className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold tracking-wide transition active:scale-95 ${
+                      active
+                        ? 'bg-white text-[#0059AD] shadow-xs'
+                        : 'text-white/90 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* Search, Summary & Date-Grouped List */}
+        {/* Date-Grouped List */}
         <div className="mx-4 mt-4 space-y-4 md:mx-0">
-          <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-            <svg
-              className="h-4 w-4 shrink-0 text-slate-400"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-            <input
-              type="search"
-              value={historyQuery}
-              onChange={(e) => setHistoryQuery(e.target.value)}
-              placeholder="Cari nomor, layanan, atau produk..."
-              className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
-            />
-          </div>
-
-          {/* Ringkasan Filter */}
-          {initialData.length > 0 && (
-            <div className="flex items-center justify-between rounded-2xl bg-[#EEF4FB] px-4 py-2.5 text-xs">
+          {historyQuery.trim() && (
+            <div className="flex items-center justify-between rounded-2xl bg-[#EEF4FB] px-4 py-2 text-xs">
               <span className="font-semibold text-slate-600">
-                {filterJenis === 'pengeluaran' ? 'Total Keluar' : 'Total Nominal'}
+                Hasil pencarian ({filterJenis === 'pengeluaran' ? 'Keluar' : 'Total'})
               </span>
               <div className="text-right">
                 <span className="font-extrabold tabular-nums text-[#0059AD]">
@@ -161,22 +216,33 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
 
           {groupedHistory.length === 0 ? (
             <div className="rounded-2xl bg-white p-8 text-center shadow-xs">
-              <p className="text-sm font-bold text-slate-700">Belum ada transaksi</p>
+              <p className="text-sm font-bold text-slate-700">
+                {historyQuery ? 'Transaksi tidak ditemukan' : 'Belum ada transaksi'}
+              </p>
               <p className="mt-1 text-xs text-slate-400">
-                Ketuk layanan di Beranda atau tombol + Catat di atas untuk mencatat transaksi.
+                {historyQuery
+                  ? 'Coba kata kunci lain atau hapus filter pencarian.'
+                  : 'Transaksi yang dicatat dari Beranda akan muncul di sini.'}
               </p>
             </div>
           ) : (
             groupedHistory.map((group) => (
               <div key={group.tgl} className="space-y-2">
-                <h2 className="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                <h2 className="px-1 text-[13px] font-bold text-slate-700">
                   {group.heading}
                 </h2>
 
-                <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-xs">
+                <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
                   {group.items.map((t) => {
                     const isPenjualan = t.jenis === 'penjualan';
-                    const jamWib = formatJamWib(t.created_at);
+                    const jamCompact = formatJamWib(t.created_at)?.replace(' WIB', '') ?? '';
+                    const subTitle = t.nomor?.trim() ? t.nomor.trim() : t.kategori;
+                    const metaParts = [
+                      jamCompact,
+                      t.nomor?.trim() ? t.kategori : null,
+                      `#${t.id}`,
+                    ].filter(Boolean);
+
                     return (
                       <button
                         key={t.id}
@@ -188,17 +254,32 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
                           <div
                             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                               isPenjualan
-                                ? 'bg-emerald-50 text-emerald-600'
-                                : 'bg-rose-50 text-rose-600'
+                                ? 'bg-emerald-50 text-emerald-500'
+                                : 'bg-rose-50 text-rose-500'
                             }`}
                           >
                             {isPenjualan ? (
-                              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                              <svg
+                                className="h-5 w-5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.1"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
                                 <circle cx="12" cy="12" r="9" />
                                 <path d="m9 12 2 2 4-4" />
                               </svg>
                             ) : (
-                              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                              <svg
+                                className="h-5 w-5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.1"
+                                strokeLinecap="round"
+                              >
                                 <circle cx="12" cy="12" r="9" />
                                 <path d="M8 12h8" />
                               </svg>
@@ -206,47 +287,37 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
                           </div>
 
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-extrabold text-slate-900">
+                            <p className="truncate text-[14px] font-extrabold text-slate-900">
                               {t.ket || t.kategori}
                             </p>
-                            <p className="truncate text-xs text-slate-500">{t.kategori}</p>
+                            <p className="truncate text-[13px] font-medium text-slate-500">
+                              {subTitle}
+                            </p>
                             <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                              {t.nomor ? `${t.nomor} • ` : ''}
-                              {jamWib ? `${jamWib} • ` : ''}#{t.id}
+                              {metaParts.join(' • ')}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-2">
-                          <div className="text-right">
-                            <p className="text-sm font-extrabold tabular-nums text-slate-900">
-                              {isPenjualan ? '' : '-'}
-                              {t.harga.toLocaleString('id-ID')}
-                            </p>
-                            <span
-                              className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                isPenjualan
-                                  ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-rose-50 text-rose-700'
-                              }`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  isPenjualan ? 'bg-emerald-500' : 'bg-rose-500'
-                                }`}
-                              />
-                              {isPenjualan ? 'LUNAS' : 'KELUAR'}
-                            </span>
-                          </div>
-                          <svg
-                            className="h-4 w-4 text-slate-300"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.2"
+                        <div className="shrink-0 text-right">
+                          <p className="text-[14px] font-extrabold tabular-nums text-slate-900">
+                            {isPenjualan ? '' : '-'}
+                            {t.harga.toLocaleString('id-ID')}
+                          </p>
+                          <span
+                            className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
+                              isPenjualan
+                                ? 'bg-emerald-50 text-emerald-600'
+                                : 'bg-rose-50 text-rose-600'
+                            }`}
                           >
-                            <path d="m9 18 6-6-6-6" />
-                          </svg>
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isPenjualan ? 'bg-emerald-500' : 'bg-rose-500'
+                              }`}
+                            />
+                            {isPenjualan ? 'SUKSES' : 'KELUAR'}
+                          </span>
                         </div>
                       </button>
                     );

@@ -6,7 +6,14 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const ctx = await requireUser();
 
   return (
-    <DashboardShell email={ctx.email} kiosNama={ctx.kiosNama} role={ctx.role}>
+    <DashboardShell
+      email={ctx.email}
+      kiosNama={ctx.kiosNama}
+      role={ctx.role}
+      isPlatformAdmin={ctx.isPlatformAdmin}
+      isSuspended={ctx.isSuspended}
+      subscriptionExpired={Boolean(ctx.subscription?.isExpired)}
+    >
       {children}
     </DashboardShell>
   );

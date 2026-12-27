@@ -43,6 +43,79 @@ export async function createTransaksiAction(
   }
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (user) {
+    try {
+      const [{ data: adminRow }, { data: memberRow }] = await Promise.all([
+        supabase
+          .from('platform_admins')
+          .select('role')
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        supabase
+          .from('kios_members')
+          .select('kios_id, kios(is_suspended)')
+          .eq('user_id', user.id)
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      if (!adminRow) {
+        let kiosId: string | null = memberRow ? String(memberRow.kios_id) : null;
+        let isSuspended = false;
+        if (memberRow) {
+          const kRel = memberRow.kios as { is_suspended?: boolean } | { is_suspended?: boolean }[] | null;
+          isSuspended = Boolean(Array.isArray(kRel) ? kRel[0]?.is_suspended : kRel?.is_suspended);
+        } else {
+          const { data: ownedKios } = await supabase
+            .from('kios')
+            .select('id, is_suspended')
+            .eq('owner_id', user.id)
+            .limit(1)
+            .maybeSingle();
+          if (ownedKios) {
+            kiosId = String(ownedKios.id);
+            isSuspended = Boolean(ownedKios.is_suspended);
+          }
+        }
+
+        if (isSuspended) {
+          return {
+            error:
+              'Kios Anda sedang dibekukan sementara oleh Admin. Hubungi Admin di menu Akun.',
+          };
+        }
+
+        if (kiosId) {
+          const { data: subRow } = await supabase
+            .from('subscriptions')
+            .select('status, current_period_end')
+            .eq('kios_id', kiosId)
+            .maybeSingle();
+          if (subRow) {
+            const endMs = new Date(String(subRow.current_period_end)).getTime();
+            if (
+              subRow.status === 'past_due' ||
+              subRow.status === 'canceled' ||
+              Number.isNaN(endMs) ||
+              endMs <= Date.now()
+            ) {
+              return {
+                error:
+                  'Masa aktif langganan kios sudah berakhir. Silakan perpanjang di menu Akun.',
+              };
+            }
+          }
+        }
+      }
+    } catch {
+      // Abaikan jika tabel migrasi 015 belum diterapkan
+    }
+  }
+
   const { data: row, error } = await supabase
     .from('transaksi')
     .insert({

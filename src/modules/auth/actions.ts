@@ -105,6 +105,23 @@ export async function registerAction(
   }
 
   const supabase = await createClient();
+
+  try {
+    const { data: settings } = await supabase
+      .from('platform_settings')
+      .select('allow_registration')
+      .eq('id', 1)
+      .maybeSingle();
+
+    if (settings && settings.allow_registration === false) {
+      return {
+        error: 'Pendaftaran akun baru sedang ditutup sementara oleh Admin.',
+      };
+    }
+  } catch {
+    // Abaikan jika tabel migrasi 015 belum tersedia
+  }
+
   const { data, error } = await supabase.auth.signUp({
     email,
     password,

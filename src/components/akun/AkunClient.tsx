@@ -7,6 +7,9 @@ import {
   updateKiosNameAction,
   type AuthActionState,
 } from '@/modules/auth/actions';
+import type { ActiveSubscriptionInfo } from '@/lib/auth/guard';
+import type { PlatformSettings } from '@/modules/admin/types';
+import { formatRupiah } from '@/lib/format';
 import {
   DEFAULT_STRUK_SETTINGS,
   loadStrukSettings,
@@ -21,6 +24,10 @@ interface AkunClientProps {
   role: 'owner' | 'kasir' | null;
   totalTransaksi: number;
   totalProduk: number;
+  isPlatformAdmin?: boolean;
+  isSuspended?: boolean;
+  subscription?: ActiveSubscriptionInfo | null;
+  platformSettings?: PlatformSettings;
 }
 
 const initialState: AuthActionState = {};
@@ -32,6 +39,10 @@ export function AkunClient({
   role,
   totalTransaksi,
   totalProduk,
+  isPlatformAdmin = false,
+  isSuspended = false,
+  subscription = null,
+  platformSettings,
 }: AkunClientProps) {
   const [openSection, setOpenSection] = useState<'kios' | 'billing' | 'struk' | null>(null);
   const [state, formAction, isPending] = useActionState(updateKiosNameAction, initialState);
@@ -50,6 +61,34 @@ export function AkunClient({
   const initialLetter = displayName.slice(0, 1).toUpperCase();
   const handleText = email ? `@${email.split('@')[0]}` : '@zunokios';
 
+  const priceIdr = subscription?.priceIdr ?? platformSettings?.default_price_idr ?? 35000;
+  const adminWaDigits = (platformSettings?.admin_whatsapp ?? '6281234567890').replace(/[^0-9]/g, '');
+  const subExpiryText = subscription?.currentPeriodEnd
+    ? new Date(subscription.currentPeriodEnd).toLocaleDateString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : null;
+
+  const statusHeading = isSuspended
+    ? 'Disuspend Admin'
+    : !subscription
+      ? 'Trial 14 Hari'
+      : subscription.isExpired
+        ? 'Kedaluwarsa'
+        : subscription.status === 'trialing'
+          ? `Trial (${Math.max(0, subscription.daysLeft)} hr)`
+          : `Aktif (${Math.max(0, subscription.daysLeft)} hr)`;
+
+  const statusTone =
+    isSuspended || subscription?.isExpired
+      ? 'text-rose-600'
+      : subscription?.status === 'active'
+        ? 'text-emerald-700'
+        : 'text-slate-900';
+
   const handleSaveStruk = (e: React.FormEvent) => {
     e.preventDefault();
     saveStrukSettings(struk);
@@ -59,12 +98,16 @@ export function AkunClient({
 
   const handleRenewWhatsApp = () => {
     const msg = [
-      'Halo Admin Zuno Kios, saya ingin perpanjang langganan (Rp 35.000/bulan):',
+      `Halo Admin ${platformSettings?.platform_name ?? 'Zuno Kios'}, saya ingin perpanjang langganan (${formatRupiah(priceIdr)}/bulan):`,
       `Nama Kios : ${displayName}`,
       `Email     : ${email ?? '-'}`,
       `ID Kios   : ${kiosId ?? 'Belum dibuat'}`,
+      ...(subscription?.planName ? [`Paket     : ${subscription.planName}`] : []),
     ].join('\n');
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+    const url = adminWaDigits
+      ? `https://wa.me/${adminWaDigits}?text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank');
   };
 
   return (
@@ -107,14 +150,23 @@ export function AkunClient({
         {/* Floating Summary Card */}
         <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Status Langganan</p>
-              <p className="mt-0.5 text-xl font-extrabold text-slate-900">Trial 14 Hari</p>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500">
+                Status Langganan{subscription?.planName ? ` · ${subscription.planName}` : ''}
+              </p>
+              <p className={`mt-0.5 truncate text-xl font-extrabold ${statusTone}`}>
+                {statusHeading}
+              </p>
+              {subExpiryText && (
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Berlaku s/d <strong>{subExpiryText}</strong>
+                </p>
+              )}
             </div>
             <button
               type="button"
               onClick={() => setOpenSection((s) => (s === 'billing' ? null : 'billing'))}
-              className="rounded-xl bg-[#0059AD] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004587] active:scale-95"
+              className="shrink-0 rounded-xl bg-[#0059AD] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004587] active:scale-95"
             >
               Perpanjang
             </button>
@@ -135,6 +187,30 @@ export function AkunClient({
             </div>
           </div>
         </div>
+
+        {/* Shortcut Admin Panel khusus Super Admin (mobile 1-tap) */}
+        {isPlatformAdmin && (
+          <Link
+            href="/admin"
+            className="flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#0B1F3A] to-[#004D97] p-4 text-white shadow-md transition hover:brightness-105 active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFC107] text-slate-900">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-sm font-extrabold">Buka Dashboard Admin Panel</p>
+                <p className="text-[11px] text-blue-100">
+                  Kelola semua kios, tagihan, paket &amp; pengumuman SaaS
+                </p>
+              </div>
+            </div>
+            <span className="text-lg font-bold text-[#FFC107]">›</span>
+          </Link>
+        )}
 
         {/* Soft Amber Reminder jika belum ada kios */}
         {!kiosId && (
@@ -240,17 +316,19 @@ export function AkunClient({
         {/* Inline Panel Paket Langganan + Perpanjang WhatsApp */}
         {openSection === 'billing' && (
           <div className="rounded-2xl border-2 border-[#0059AD] bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <span className="rounded-full bg-[#FFC107] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-slate-900">
                   All-in-One
                 </span>
                 <h2 className="mt-1.5 text-base font-extrabold text-slate-900">
-                  Zuno Kios Full Access
+                  {subscription?.planName ?? `${platformSettings?.platform_name ?? 'Zuno Kios'} Full Access`}
                 </h2>
               </div>
               <div className="text-right">
-                <span className="text-xl font-extrabold text-[#0059AD]">Rp 35.000</span>
+                <span className="text-xl font-extrabold text-[#0059AD]">
+                  {formatRupiah(priceIdr)}
+                </span>
                 <span className="text-xs text-slate-500">/bulan</span>
               </div>
             </div>
@@ -259,6 +337,22 @@ export function AkunClient({
               <li>✓ Katalog produk &amp; varian tanpa batas</li>
               <li>✓ Struk WhatsApp/PDF, kalender &amp; ekspor CSV</li>
             </ul>
+            {(platformSettings?.payment_bank_name || platformSettings?.payment_account_number) && (
+              <div className="mt-3 rounded-xl border border-blue-100 bg-[#EEF4FB] px-3.5 py-2.5 text-xs text-slate-700">
+                <p className="font-extrabold text-[#0059AD]">Rekening Pembayaran</p>
+                <p className="mt-0.5 font-semibold">
+                  {platformSettings.payment_bank_name}
+                  {platformSettings.payment_account_number
+                    ? ` · ${platformSettings.payment_account_number}`
+                    : ''}
+                </p>
+                {platformSettings.payment_account_holder && (
+                  <p className="text-[11px] text-slate-500">
+                    a.n. {platformSettings.payment_account_holder}
+                  </p>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={handleRenewWhatsApp}

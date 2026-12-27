@@ -11,6 +11,9 @@ interface DashboardShellProps {
   email: string | undefined;
   kiosNama: string | null;
   role: 'owner' | 'kasir' | null;
+  isPlatformAdmin?: boolean;
+  isSuspended?: boolean;
+  subscriptionExpired?: boolean;
 }
 
 function NavIcon({ name, active }: { name: string; active: boolean }) {
@@ -69,6 +72,9 @@ export function DashboardShell({
   email,
   kiosNama,
   role,
+  isPlatformAdmin = false,
+  isSuspended = false,
+  subscriptionExpired = false,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -140,6 +146,22 @@ export function DashboardShell({
               </Link>
             );
           })}
+
+          {isPlatformAdmin && (
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <Link
+                href="/admin"
+                onClick={() => handleNavClick('/admin')}
+                className="flex items-center gap-3 rounded-xl bg-[#0B1F3A] px-3.5 py-2.5 text-sm font-bold text-[#FFC107] shadow-sm transition hover:bg-[#132f57] active:scale-[0.98]"
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+                <span>Admin Panel</span>
+              </Link>
+            </div>
+          )}
         </nav>
 
         <div className="border-t border-slate-100 p-4">
@@ -157,6 +179,16 @@ export function DashboardShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
+        {!isPlatformAdmin && (isSuspended || subscriptionExpired) && (
+          <div className="bg-rose-600 px-4 py-2.5 text-center text-xs font-bold text-white print:hidden">
+            {isSuspended
+              ? 'Kios Anda sedang dibekukan sementara oleh Admin. '
+              : 'Masa aktif langganan kios Anda telah berakhir (mode baca saja). '}
+            <Link href="/dashboard/billing" className="underline">
+              Perpanjang di menu Akun
+            </Link>
+          </div>
+        )}
         <main className="mx-auto w-full max-w-5xl flex-1 animate-zk-fade-in md:p-6">
           {children}
         </main>

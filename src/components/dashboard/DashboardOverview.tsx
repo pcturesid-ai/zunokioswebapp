@@ -10,11 +10,21 @@ import {
   todayIso,
 } from '@/lib/format';
 import { LAYANAN_STANDAR, getLayananIcon } from '@/modules/layanan/constants';
+import type { PlatformAnnouncement } from '@/modules/admin/types';
 
 interface DashboardOverviewProps {
   transaksi: Transaksi[];
   kiosNama: string | null;
+  isPlatformAdmin?: boolean;
+  announcements?: PlatformAnnouncement[];
 }
+
+const ANNOUNCEMENT_TONE: Record<PlatformAnnouncement['variant'], string> = {
+  info: 'border-sky-200 bg-sky-50 text-sky-900',
+  promo: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+  warning: 'border-amber-200 bg-amber-50 text-amber-900',
+  maintenance: 'border-rose-200 bg-rose-50 text-rose-900',
+};
 
 const LAYANAN_UTAMA = [
   { name: 'Pulsa Reguler', label: 'Pulsa', icon: '/assets/icons/pulsa-reguler.png' },
@@ -29,7 +39,12 @@ const LAYANAN_LAINNYA = [
   { name: 'PDAM', label: 'PDAM', icon: '/assets/icons/pdam.png' },
 ];
 
-export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProps) {
+export function DashboardOverview({
+  transaksi,
+  kiosNama,
+  isPlatformAdmin = false,
+  announcements = [],
+}: DashboardOverviewProps) {
   const [hideAmount, setHideAmount] = useState(false);
   const [showAllLayanan, setShowAllLayanan] = useState(false);
   const today = todayIso();
@@ -117,6 +132,19 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {isPlatformAdmin && (
+              <Link
+                href="/admin"
+                aria-label="Dashboard Admin Panel"
+                title="Dashboard Admin Panel"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0B1F3A] text-[#FFC107] shadow-xs transition hover:bg-[#132f57] active:scale-95"
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+              </Link>
+            )}
             <Link
               href="/dashboard/rekap"
               aria-label="Rekap & Kalender"
@@ -143,6 +171,20 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
 
       {/* Floating Cards */}
       <div className="mx-4 -mt-11 space-y-4 md:mx-0">
+        {announcements.length > 0 && (
+          <div className="space-y-2">
+            {announcements.map((ann) => (
+              <div
+                key={ann.id}
+                className={`rounded-2xl border px-4 py-3 text-xs shadow-sm ${ANNOUNCEMENT_TONE[ann.variant]}`}
+              >
+                <p className="font-extrabold">{ann.title}</p>
+                <p className="mt-0.5 leading-relaxed opacity-90">{ann.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
           {/* 2-Column Omzet & Laba */}
           <div className="grid grid-cols-2 gap-3 pb-3.5">

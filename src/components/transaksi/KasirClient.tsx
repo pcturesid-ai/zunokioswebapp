@@ -11,12 +11,19 @@ import {
 } from '@/modules/layanan/constants';
 import { detectOperatorsFromPhone } from '@/modules/layanan/operatorDetect';
 import type { OperatorItem } from '@/modules/layanan/queries';
+import {
+  BANK_TUJUAN_STANDAR,
+  DEFAULT_TARIF_TRANSFER,
+  matchTarifTransfer,
+  type TarifTransferBank,
+} from '@/modules/transfer/defaults';
 import { formatRupiah, todayIso } from '@/lib/format';
 import { buildWhatsAppReceiptText, loadStrukSettings } from '@/lib/receipt';
 
 interface KasirClientProps {
   produkList: Produk[];
   operators: OperatorItem[];
+  tarifTransferList?: TarifTransferBank[];
   kiosNama?: string | null;
   initialKategori?: string;
   initialJenis?: 'penjualan' | 'pengeluaran';
@@ -24,10 +31,12 @@ interface KasirClientProps {
 
 const initialState: ActionResult = {};
 const KAT_PENGELUARAN = ['Stok', 'Sewa', 'Listrik', 'Gaji', 'Transport', 'Lainnya'];
+const QUICK_TRF_NOMINALS = [50000, 100000, 200000, 500000, 1000000, 2000000];
 
 export function KasirClient({
   produkList,
   operators,
+  tarifTransferList = [],
   kiosNama,
   initialKategori,
   initialJenis = 'penjualan',
@@ -48,7 +57,21 @@ export function KasirClient({
   const [ket, setKet] = useState('');
   const [receipt, setReceipt] = useState<ActionResult['saved'] | null>(null);
 
+  // State khusus Transfer Bank
+  const [trfBank, setTrfBank] = useState('BRI');
+  const [trfCustomBank, setTrfCustomBank] = useState('');
+  const [trfPenerima, setTrfPenerima] = useState('');
+  const [trfNominal, setTrfNominal] = useState('');
+  const [trfAdmin, setTrfAdmin] = useState('');
+  const [trfModalAdmin, setTrfModalAdmin] = useState('');
+
   const [state, formAction, isPending] = useActionState(createTransaksiAction, initialState);
+
+  const isTransferBankMode = jenisForm === 'penjualan' && kategori === 'Trf Bank';
+  const usingDefaultTarif = tarifTransferList.length === 0;
+  const effectiveTarifTiers = usingDefaultTarif
+    ? DEFAULT_TARIF_TRANSFER
+    : tarifTransferList;
 
   const serviceConfig = useMemo(() => getServiceInputConfig(kategori), [kategori]);
 
@@ -124,6 +147,10 @@ export function KasirClient({
       setModal('');
       setKet('');
       setProductSearch('');
+      setTrfNominal('');
+      setTrfAdmin('');
+      setTrfModalAdmin('');
+      setTrfPenerima('');
     }
   }, [state.saved]);
 
@@ -138,6 +165,37 @@ export function KasirClient({
     setModal(String(p.modal));
     setKet(p.varian ? `${p.nama} ${p.varian}` : p.nama);
   };
+
+  const handleTrfNominalChange = (rawVal: string) => {
+    setTrfNominal(rawVal);
+    const num = Number(rawVal);
+    const matched = matchTarifTransfer(num, effectiveTarifTiers);
+    if (matched) {
+      setTrfAdmin(String(matched.tier.tarif_admin));
+      setTrfModalAdmin(String(matched.tier.modal_admin));
+    } else if (!rawVal) {
+      setTrfAdmin('');
+      setTrfModalAdmin('');
+    }
+  };
+
+  const trfNominalNum = Math.max(0, Number(trfNominal) || 0);
+  const trfAdminNum = Math.max(0, Number(trfAdmin) || 0);
+  const trfModalAdminNum = Math.max(0, Number(trfModalAdmin) || 0);
+  const trfTotalHarga = trfNominalNum > 0 ? trfNominalNum + trfAdminNum : 0;
+  const trfTotalModal = trfNominalNum > 0 ? trfNominalNum + trfModalAdminNum : 0;
+  const trfMatchedTier = useMemo(
+    () => matchTarifTransfer(trfNominalNum, effectiveTarifTiers),
+    [trfNominalNum, effectiveTarifTiers],
+  );
+  const trfBankLabel =
+    trfBank === 'Bank Lainnya'
+      ? trfCustomBank.trim() || 'Bank Lainnya'
+      : trfBank;
+  const trfKet =
+    trfNominalNum > 0
+      ? `Transfer ${trfBankLabel}${trfPenerima.trim() ? ` - ${trfPenerima.trim()}` : ''} (${formatRupiah(trfNominalNum)})`
+      : '';
 
   const handleShareWa = () => {
     if (!receipt) return;
@@ -174,10 +232,10 @@ export function KasirClient({
           </Link>
 
           <Link
-            href="/dashboard/produk"
+            href={isTransferBankMode ? '/dashboard/tarif-transfer' : '/dashboard/produk'}
             className="rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25 active:scale-95"
           >
-            Atur Produk
+            {isTransferBankMode ? 'Atur Tarif' : 'Atur Produk'}
           </Link>
         </div>
 
@@ -345,8 +403,229 @@ export function KasirClient({
             </div>
           </div>
 
+          {/* Mode Transfer Bank (Hitung Otomatis dari Tarif Transfer Bank) */}
+          {isTransferBankMode && (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900">
+                      Transfer Bank
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      {usingDefaultTarif
+                        ? 'Memakai tarif standar · Simpan & ubah tarif di Pengaturan'
+                        : 'Tarif admin otomatis dihitung dari pengaturan kontermu'}
+                    </p>
+                  </div>
+                  <Link
+                    href="/dashboard/tarif-transfer"
+                    className="shrink-0 rounded-xl bg-[#EEF4FB] px-3 py-1.5 text-[11px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7] active:scale-95"
+                  >
+                    Atur Tarif
+                  </Link>
+                </div>
+
+                {/* Bank Tujuan */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-bold text-slate-600">
+                    Pilih Bank Tujuan
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BANK_TUJUAN_STANDAR.map((bank) => {
+                      const active = trfBank === bank;
+                      return (
+                        <button
+                          key={bank}
+                          type="button"
+                          onClick={() => setTrfBank(bank)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                            active
+                              ? 'bg-[#0059AD] text-white shadow-xs'
+                              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {bank}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {trfBank === 'Bank Lainnya' && (
+                    <input
+                      type="text"
+                      value={trfCustomBank}
+                      onChange={(e) => setTrfCustomBank(e.target.value)}
+                      maxLength={30}
+                      placeholder="Ketik nama bank tujuan (mis. Bank Sumut)"
+                      className="mt-2 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold outline-none focus:border-[#0059AD]"
+                    />
+                  )}
+                </div>
+
+                {/* Nominal Transfer + Quick Chips */}
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Nominal Transfer (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    required={isTransferBankMode}
+                    value={trfNominal}
+                    onChange={(e) => handleTrfNominalChange(e.target.value)}
+                    placeholder="Contoh: 500000"
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-base font-extrabold text-slate-900 outline-none focus:border-[#0059AD]"
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {QUICK_TRF_NOMINALS.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => handleTrfNominalChange(String(amt))}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${
+                          trfNominalNum === amt
+                            ? 'bg-[#FFC107] text-slate-900'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {amt >= 1000000
+                          ? `${amt / 1000000} Jt`
+                          : `${amt / 1000} rb`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Tarif Admin & Modal Admin */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Biaya Admin (Pelanggan)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={trfAdmin}
+                      onChange={(e) => setTrfAdmin(e.target.value)}
+                      placeholder="0"
+                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-extrabold text-[#0059AD] outline-none focus:border-[#0059AD]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Modal Admin Bank (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={trfModalAdmin}
+                      onChange={(e) => setTrfModalAdmin(e.target.value)}
+                      placeholder="0"
+                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-[#0059AD]"
+                    />
+                  </div>
+                </div>
+
+                {trfMatchedTier && (
+                  <p className="rounded-xl bg-[#EEF4FB] px-3 py-2 text-[11px] font-medium text-[#0059AD]">
+                    {trfMatchedTier.isFallback
+                      ? `Tarif terdekat dipakai (${formatRupiah(trfMatchedTier.tier.min_nominal)} – ${formatRupiah(trfMatchedTier.tier.max_nominal)})`
+                      : `Sesuai tarif rentang ${formatRupiah(trfMatchedTier.tier.min_nominal)} – ${formatRupiah(trfMatchedTier.tier.max_nominal)}`}
+                  </p>
+                )}
+
+                {/* Nama Penerima Opsional */}
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Nama Pemilik Rekening (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={trfPenerima}
+                    onChange={(e) => setTrfPenerima(e.target.value)}
+                    placeholder="Contoh: Budi Santoso"
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0059AD]"
+                  />
+                </div>
+              </div>
+
+              {/* Konfirmasi Transfer Bank */}
+              {trfNominalNum > 0 && (
+                <div className="rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm space-y-3">
+                  <input type="hidden" name="harga" value={trfTotalHarga} />
+                  <input type="hidden" name="modal" value={trfTotalModal} />
+                  <input type="hidden" name="ket" value={trfKet} />
+
+                  <div className="space-y-1.5 rounded-xl bg-[#F8FAFC] p-3 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Total Bayar Pelanggan</span>
+                      <span className="font-extrabold text-[#0059AD]">
+                        {formatRupiah(trfTotalHarga)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Total Modal Keluar</span>
+                      <span className="font-bold text-slate-700">
+                        {formatRupiah(trfTotalModal)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t border-slate-200 pt-1.5">
+                      <span className="font-bold text-slate-700">Laba Bersih</span>
+                      <span
+                        className={`font-extrabold ${
+                          trfTotalHarga >= trfTotalModal
+                            ? 'text-emerald-600'
+                            : 'text-rose-600'
+                        }`}
+                      >
+                        {formatRupiah(trfTotalHarga - trfTotalModal)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {needNomorButEmpty && (
+                    <p className="text-center text-xs font-semibold text-amber-700">
+                      Isi {serviceConfig.label} terlebih dahulu sebelum mencatat transaksi.
+                    </p>
+                  )}
+
+                  {trfModalAdminNum > trfAdminNum && (
+                    <p className="text-center text-xs font-semibold text-rose-600">
+                      Modal admin tidak boleh lebih besar dari biaya admin pelanggan.
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={
+                      isPending ||
+                      needNomorButEmpty ||
+                      trfNominalNum <= 0 ||
+                      trfModalAdminNum > trfAdminNum
+                    }
+                    className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span className="flex items-center gap-2">
+                      {isPending && (
+                        <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                          <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
+                          <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
+                        </svg>
+                      )}
+                      {isPending ? 'Menyimpan...' : `Catat Transfer ${trfBankLabel}`}
+                    </span>
+                    <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
+                      {formatRupiah(trfTotalHarga)}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Pill Tabs Nama Produk */}
-          {jenisForm === 'penjualan' && productGroups.length > 0 && !productSearch.trim() && (
+          {!isTransferBankMode && jenisForm === 'penjualan' && productGroups.length > 0 && !productSearch.trim() && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {productGroups.map((groupName) => {
                 const isActive = effectiveGroup === groupName;
@@ -372,7 +651,7 @@ export function KasirClient({
           )}
 
           {/* Search & Sort */}
-          {jenisForm === 'penjualan' && baseCategoryProducts.length > 0 && (
+          {!isTransferBankMode && jenisForm === 'penjualan' && baseCategoryProducts.length > 0 && (
             <div className="flex items-center gap-2">
               <div className="flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2">
                 <svg
@@ -406,7 +685,7 @@ export function KasirClient({
           )}
 
           {/* List Kartu Varian */}
-          {jenisForm === 'penjualan' && (
+          {!isTransferBankMode && jenisForm === 'penjualan' && (
             <div className="space-y-2.5">
               {visibleVariants.length > 0 ? (
                 visibleVariants.map((p) => {
@@ -470,7 +749,7 @@ export function KasirClient({
           )}
 
           {/* Konfirmasi Penjualan */}
-          {jenisForm === 'penjualan' && selectedProduk && (
+          {!isTransferBankMode && jenisForm === 'penjualan' && selectedProduk && (
             <div className="rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
               <input type="hidden" name="harga" value={harga} />
               <input type="hidden" name="modal" value={modal} />

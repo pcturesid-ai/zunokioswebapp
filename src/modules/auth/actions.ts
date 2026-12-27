@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { env } from '@/lib/env';
 import { PRODUK_STANDAR } from '@/modules/produk/defaults';
+import { DEFAULT_TARIF_TRANSFER } from '@/modules/transfer/defaults';
 
 export interface AuthActionState {
   error?: string;
@@ -47,6 +48,14 @@ async function seedDefaultProductsIfEmpty(
         aktif: true,
       })),
     );
+  }
+
+  const { count: tarifCount } = await supabase
+    .from('tarif_transfer_bank')
+    .select('id', { count: 'exact', head: true });
+
+  if (tarifCount === 0) {
+    await supabase.from('tarif_transfer_bank').insert(DEFAULT_TARIF_TRANSFER);
   }
 }
 

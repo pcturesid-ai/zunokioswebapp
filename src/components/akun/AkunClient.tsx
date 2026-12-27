@@ -334,6 +334,24 @@ export function AkunClient({
               <span className="text-slate-400">›</span>
             </Link>
 
+            <Link
+              href="/dashboard/tarif-transfer"
+              className="flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
+            >
+              <div className="flex items-center gap-3.5">
+                <span className="text-[#0059AD]">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <path d="M3 10h18M5 6l7-3 7 3M4 10v8M10 10v8M14 10v8M20 10v8M2 18h20" />
+                  </svg>
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">Tarif Transfer Bank</p>
+                  <p className="text-xs text-slate-500">Atur biaya admin &amp; modal per nominal transfer</p>
+                </div>
+              </div>
+              <span className="text-slate-400">›</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setOpenSection((s) => (s === 'struk' ? null : 'struk'))}

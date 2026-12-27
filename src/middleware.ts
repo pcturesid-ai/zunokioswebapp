@@ -25,18 +25,18 @@ export async function middleware(request: NextRequest) {
   });
 
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
 
   const { pathname } = request.nextUrl;
 
-  if ((pathname.startsWith('/dashboard') || pathname.startsWith('/admin')) && !user) {
+  if ((pathname.startsWith('/dashboard') || pathname.startsWith('/admin')) && !session) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);
   }
 
-  if ((pathname === '/login' || pathname === '/register') && user) {
+  if ((pathname === '/login' || pathname === '/register') && session) {
     const url = request.nextUrl.clone();
     url.pathname = '/dashboard';
     return NextResponse.redirect(url);

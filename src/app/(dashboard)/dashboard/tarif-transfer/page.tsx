@@ -5,8 +5,10 @@ import { TarifTransferClient } from '@/components/transfer/TarifTransferClient';
 export const dynamic = 'force-dynamic';
 
 export default async function TarifTransferPage() {
-  await requireUser();
-  const tarifList = await getTarifTransferList();
+  const [, tarifList] = await Promise.all([
+    requireUser(),
+    getTarifTransferList(),
+  ]);
 
   return <TarifTransferClient initialData={tarifList} />;
 }

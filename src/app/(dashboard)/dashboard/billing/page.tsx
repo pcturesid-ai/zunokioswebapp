@@ -1,16 +1,16 @@
 import { requireUser } from '@/lib/auth/guard';
-import { getTransaksiList } from '@/modules/transaksi/queries';
-import { getProdukList } from '@/modules/produk/queries';
+import { createClient } from '@/lib/supabase/server';
 import { getPlatformSettings } from '@/modules/admin/queries';
 import { AkunClient } from '@/components/akun/AkunClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function BillingPage() {
-  const [ctx, transaksi, produk, platformSettings] = await Promise.all([
+  const supabase = await createClient();
+  const [ctx, txCountRes, prodCountRes, platformSettings] = await Promise.all([
     requireUser(),
-    getTransaksiList(500),
-    getProdukList(),
+    supabase.from('transaksi').select('id', { count: 'exact', head: true }),
+    supabase.from('produk').select('id', { count: 'exact', head: true }),
     getPlatformSettings(),
   ]);
 
@@ -20,8 +20,8 @@ export default async function BillingPage() {
       kiosNama={ctx.kiosNama}
       email={ctx.email}
       role={ctx.role}
-      totalTransaksi={transaksi.length}
-      totalProduk={produk.length}
+      totalTransaksi={txCountRes.count ?? 0}
+      totalProduk={prodCountRes.count ?? 0}
       isPlatformAdmin={ctx.isPlatformAdmin}
       isSuspended={ctx.isSuspended}
       subscription={ctx.subscription}

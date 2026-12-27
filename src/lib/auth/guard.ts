@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { env } from '@/lib/env';
@@ -23,7 +24,7 @@ export interface TenantContext {
   subscription: ActiveSubscriptionInfo | null;
 }
 
-export async function requireUser(): Promise<TenantContext> {
+export const requireUser = cache(async (): Promise<TenantContext> => {
   if (!env.supabaseUrl || !env.supabaseAnonKey) {
     redirect('/login?error=supabase_unconfigured');
   }
@@ -141,7 +142,7 @@ export async function requireUser(): Promise<TenantContext> {
     isSuspended,
     subscription,
   };
-}
+});
 
 export async function requirePlatformAdmin(): Promise<TenantContext> {
   const ctx = await requireUser();

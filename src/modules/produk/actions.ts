@@ -81,6 +81,8 @@ export async function updateProdukAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const id = Number(formData.get('id'));
+  const nama = String(formData.get('nama') ?? '').trim();
+  const operator = String(formData.get('operator') ?? '').trim() || null;
   const varian = String(formData.get('varian') ?? '').trim() || null;
   const hargaJual = Number(formData.get('harga_jual') ?? 0);
   const modal = Number(formData.get('modal') ?? 0);
@@ -93,16 +95,19 @@ export async function updateProdukAction(
     return { error: 'Modal tidak boleh negatif atau lebih besar dari harga jual.' };
   }
 
+  const updatePayload: Record<string, unknown> = {
+    varian,
+    operator,
+    harga_jual: hargaJual,
+    modal,
+    kode_produk: kodeProduk,
+  };
+  if (nama) {
+    updatePayload.nama = nama;
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase
-    .from('produk')
-    .update({
-      varian,
-      harga_jual: hargaJual,
-      modal,
-      kode_produk: kodeProduk,
-    })
-    .eq('id', id);
+  const { error } = await supabase.from('produk').update(updatePayload).eq('id', id);
 
   if (error) {
     return { error: error.message };

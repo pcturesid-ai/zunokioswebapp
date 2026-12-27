@@ -10,6 +10,23 @@ export interface AuthActionState {
   success?: string;
 }
 
+function mapAuthError(msg: string): string {
+  const m = msg.toLowerCase();
+  if (m.includes('invalid login credentials')) {
+    return 'Email atau kata sandi salah.';
+  }
+  if (m.includes('email not confirmed')) {
+    return 'Email belum dikonfirmasi. Cek kotak masuk atau folder spam email kamu.';
+  }
+  if (m.includes('user already registered')) {
+    return 'Email ini sudah terdaftar. Silakan masuk.';
+  }
+  if (m.includes('password should be at least')) {
+    return 'Kata sandi minimal 6 karakter.';
+  }
+  return msg;
+}
+
 export async function loginAction(
   _prevState: AuthActionState,
   formData: FormData,
@@ -29,7 +46,7 @@ export async function loginAction(
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    return { error: error.message };
+    return { error: mapAuthError(error.message) };
   }
 
   redirect('/dashboard');
@@ -65,7 +82,7 @@ export async function registerAction(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: mapAuthError(error.message) };
   }
 
   if (data.session && data.user) {

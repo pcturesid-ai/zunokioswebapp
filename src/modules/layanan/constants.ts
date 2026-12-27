@@ -37,6 +37,28 @@ export function getLayananIcon(kategori: string): string | null {
   return icon ? `/assets/icons/${icon}.png` : null;
 }
 
+export const LAYANAN_PERLU_NOMOR = new Set([
+  'Pulsa Reguler',
+  'Pulsa Pascabayar',
+  'Pulsa Transfer',
+  'Paket Data',
+  'Paket SMS',
+  'Paket Telepon',
+  'Token Listrik',
+  'PLN Pascabayar',
+  'PDAM',
+  'PGN',
+  'BPJS',
+  'TV Kabel',
+  'TV Pascabayar',
+  'Telkom',
+  'WiFi ID',
+  'Masa Aktif',
+  'Trf Bank',
+  'Uang Digital',
+  'Finance',
+]);
+
 const PHONE_SERVICES = new Set([
   'Pulsa Reguler',
   'Pulsa Pascabayar',
@@ -54,15 +76,18 @@ export interface ServiceInputConfig {
   placeholder: string;
   inputType: 'tel' | 'text';
   detectOperator: boolean;
+  requireTarget: boolean;
 }
 
 export function getServiceInputConfig(kategori: string): ServiceInputConfig {
+  const requireTarget = LAYANAN_PERLU_NOMOR.has(kategori);
   if (PHONE_SERVICES.has(kategori)) {
     return {
       label: 'Nomor HP',
       placeholder: '0812xxxxxxxx',
       inputType: 'tel',
       detectOperator: true,
+      requireTarget,
     };
   }
   switch (kategori) {
@@ -73,6 +98,7 @@ export function getServiceInputConfig(kategori: string): ServiceInputConfig {
         placeholder: 'Contoh: 14123456789',
         inputType: 'tel',
         detectOperator: false,
+        requireTarget,
       };
     case 'PDAM':
       return {
@@ -80,6 +106,7 @@ export function getServiceInputConfig(kategori: string): ServiceInputConfig {
         placeholder: 'Masukkan ID Pelanggan PDAM',
         inputType: 'text',
         detectOperator: false,
+        requireTarget,
       };
     case 'BPJS':
       return {
@@ -87,6 +114,7 @@ export function getServiceInputConfig(kategori: string): ServiceInputConfig {
         placeholder: 'Masukkan nomor peserta BPJS',
         inputType: 'tel',
         detectOperator: false,
+        requireTarget,
       };
     case 'Uang Digital':
       return {
@@ -94,6 +122,7 @@ export function getServiceInputConfig(kategori: string): ServiceInputConfig {
         placeholder: '0812xxxxxxxx (DANA/OVO/GoPay)',
         inputType: 'tel',
         detectOperator: false,
+        requireTarget,
       };
     case 'Trf Bank':
       return {
@@ -101,13 +130,17 @@ export function getServiceInputConfig(kategori: string): ServiceInputConfig {
         placeholder: 'Masukkan nomor rekening',
         inputType: 'tel',
         detectOperator: false,
+        requireTarget,
       };
     default:
       return {
-        label: 'Nomor Tujuan / ID Pelanggan',
-        placeholder: 'Masukkan nomor atau ID pelanggan',
+        label: requireTarget ? 'Nomor Tujuan / ID Pelanggan' : 'Nomor / Catatan (Opsional)',
+        placeholder: requireTarget
+          ? 'Masukkan nomor atau ID pelanggan'
+          : 'Opsional: nomor atau kode voucher',
         inputType: 'text',
         detectOperator: false,
+        requireTarget,
       };
   }
 }

@@ -16,6 +16,8 @@ import { formatRupiah } from '@/lib/format';
 
 interface ProdukClientProps {
   initialData: Produk[];
+  customLayanan?: string[];
+  customOperators?: string[];
 }
 
 interface VariantDraft {
@@ -27,19 +29,18 @@ interface VariantDraft {
 }
 
 const initialState: ActionResult = {};
-const OPERATOR_CHIPS = [
-  ...OPERATOR_STANDAR_SERPUL.map((o) => o.nama),
-  'PLN',
-  'Umum',
-];
 
-export function ProdukClient({ initialData }: ProdukClientProps) {
+export function ProdukClient({
+  initialData,
+  customLayanan = [],
+  customOperators = [],
+}: ProdukClientProps) {
   const [showForm, setShowForm] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [kategoriFilter, setKategoriFilter] = useState<string>('Semua');
   const [query, setQuery] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Form state (3-step)
   const [kategori, setKategori] = useState('Pulsa Reguler');
   const [operator, setOperator] = useState('Telkomsel');
   const [namaProduk, setNamaProduk] = useState('');
@@ -47,8 +48,8 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
     { key: 1, varian: '', modal: '', harga_jual: '', kode_produk: '' },
   ]);
 
-  // Edit varian inline
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const [state, formAction, isPending] = useActionState(
     createProdukBatchAction,
@@ -59,9 +60,36 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
     initialState,
   );
 
+  // Gabungkan layanan & operator standar dengan yang ditambahkan user di /dashboard/layanan
+  const layananOptions = useMemo(() => {
+    const merged = new Set([...LAYANAN_STANDAR.map((l) => l.nama), ...customLayanan]);
+    return Array.from(merged);
+  }, [customLayanan]);
+
+  const operatorChips = useMemo(() => {
+    const merged = new Set([
+      ...OPERATOR_STANDAR_SERPUL.map((o) => o.nama),
+      ...customOperators,
+      'PLN',
+      'Umum',
+    ]);
+    return Array.from(merged);
+  }, [customOperators]);
+
+  // Auto-tutup & reset form setelah berhasil tambah varian
+  useEffect(() => {
+    if (state.success) {
+      setShowForm(false);
+      setNamaProduk('');
+      setDrafts([{ key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' }]);
+      setNotice(state.success);
+    }
+  }, [state]);
+
   useEffect(() => {
     if (editState.success) {
       setEditingId(null);
+      setNotice(editState.success);
     }
   }, [editState]);
 
@@ -91,14 +119,14 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
       { kategori: string; nama: string; operator: string | null; items: Produk[] }
     >();
     for (const p of filtered) {
-      const key = `${p.kategori}__${p.nama}`;
+      const key = `${p.kategori.toLowerCase()}__${p.nama.trim().toLowerCase()}`;
       const existing = map.get(key);
       if (existing) {
         existing.items.push(p);
       } else {
         map.set(key, {
           kategori: p.kategori,
-          nama: p.nama,
+          nama: p.nama.trim(),
           operator: p.operator,
           items: [p],
         });
@@ -131,6 +159,7 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
     setNamaProduk(group.nama);
     setOperator(group.operator || 'Umum');
     setDrafts([{ key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' }]);
+    setNotice(null);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -151,7 +180,7 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
   return (
     <div className="pb-24">
       {/* Top Blue Header */}
-      <div className="bg-gradient-to-br from-[#0059AD] to-[#004182] px-4 pb-14 pt-5 text-white md:rounded-3xl md:px-6">
+      <div className="bg-gradient-to-br from-[#0059AD] via-[#004D97] to-[#003D7A] px-4 pb-14 pt-5 text-white md:rounded-3xl md:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
@@ -179,6 +208,7 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                 setDrafts([
                   { key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' },
                 ]);
+                setNotice(null);
               }
               setShowForm((v) => !v);
             }}
@@ -213,6 +243,22 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
       </div>
 
       <div className="mx-4 -mt-9 space-y-4 md:mx-0">
+        {notice && !showForm && (
+          <div
+            role="status"
+            className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 shadow-xs"
+          >
+            <span>✓ {notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="font-bold text-emerald-700"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Form 3-Langkah Tambah Produk & Banyak Varian */}
         {showForm && (
           <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70 sm:p-5">
@@ -235,14 +281,6 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                   {state.error}
                 </div>
               )}
-              {state.success && (
-                <div
-                  role="status"
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
-                >
-                  {state.success}
-                </div>
-              )}
 
               {/* Langkah 1: Kategori & Operator */}
               <div className="space-y-3 rounded-2xl bg-[#F8FAFC] p-3.5">
@@ -260,9 +298,9 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                     onChange={(e) => setKategori(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#0059AD]"
                   >
-                    {LAYANAN_STANDAR.map((l) => (
-                      <option key={l.nama} value={l.nama}>
-                        {l.nama}
+                    {layananOptions.map((nama) => (
+                      <option key={nama} value={nama}>
+                        {nama}
                       </option>
                     ))}
                   </select>
@@ -273,7 +311,7 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                     Pilih Operator
                   </label>
                   <div className="flex flex-wrap gap-1.5">
-                    {OPERATOR_CHIPS.map((op) => {
+                    {operatorChips.map((op) => {
                       const active = operator === op;
                       return (
                         <button
@@ -524,6 +562,7 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                   <div className="divide-y divide-slate-100">
                     {group.items.map((p) => {
                       const isEditingRow = editingId === p.id;
+                      const isConfirmDel = confirmDeleteId === p.id;
                       return (
                         <div key={p.id} className="px-4 py-3">
                           {isEditingRow ? (
@@ -532,46 +571,98 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                               {editState.error && (
                                 <p className="text-xs text-rose-600">{editState.error}</p>
                               )}
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">
+                                    Nama Produk
+                                  </label>
+                                  <input
+                                    type="text"
+                                    name="nama"
+                                    defaultValue={p.nama}
+                                    required
+                                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">
+                                    Operator
+                                  </label>
+                                  <select
+                                    name="operator"
+                                    defaultValue={p.operator ?? ''}
+                                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
+                                  >
+                                    <option value="">(Kosong)</option>
+                                    {operatorChips.map((op) => (
+                                      <option key={op} value={op}>
+                                        {op}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              </div>
                               <div className="grid grid-cols-3 gap-2">
+                                <div>
+                                  <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">
+                                    Varian
+                                  </label>
+                                  <input
+                                    type="text"
+                                    name="varian"
+                                    defaultValue={p.varian ?? p.nama}
+                                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">
+                                    Modal
+                                  </label>
+                                  <input
+                                    type="number"
+                                    name="modal"
+                                    min={0}
+                                    defaultValue={p.modal}
+                                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">
+                                    Harga Jual
+                                  </label>
+                                  <input
+                                    type="number"
+                                    name="harga_jual"
+                                    min={1}
+                                    defaultValue={p.harga_jual}
+                                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold text-[#0059AD]"
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
                                 <input
                                   type="text"
-                                  name="varian"
-                                  defaultValue={p.varian ?? p.nama}
-                                  placeholder="Varian"
-                                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
+                                  name="kode_produk"
+                                  defaultValue={p.kode_produk ?? ''}
+                                  placeholder="Kode produk (opsional)"
+                                  className="w-40 rounded-lg border border-slate-300 px-2.5 py-1 text-[11px]"
                                 />
-                                <input
-                                  type="number"
-                                  name="modal"
-                                  min={0}
-                                  defaultValue={p.modal}
-                                  placeholder="Modal"
-                                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold"
-                                />
-                                <input
-                                  type="number"
-                                  name="harga_jual"
-                                  min={1}
-                                  defaultValue={p.harga_jual}
-                                  placeholder="Jual"
-                                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold text-[#0059AD]"
-                                />
-                              </div>
-                              <div className="flex justify-end gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingId(null)}
-                                  className="rounded-lg px-3 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
-                                >
-                                  Batal
-                                </button>
-                                <button
-                                  type="submit"
-                                  disabled={isEditing}
-                                  className="rounded-lg bg-[#0059AD] px-3 py-1 text-xs font-bold text-white"
-                                >
-                                  {isEditing ? '...' : 'Simpan'}
-                                </button>
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingId(null)}
+                                    className="rounded-lg px-3 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+                                  >
+                                    Batal
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    disabled={isEditing}
+                                    className="rounded-lg bg-[#0059AD] px-3 py-1 text-xs font-bold text-white"
+                                  >
+                                    {isEditing ? '...' : 'Simpan'}
+                                  </button>
+                                </div>
                               </div>
                             </form>
                           ) : (
@@ -589,14 +680,14 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                                 </p>
                               </div>
 
-                              <div className="flex shrink-0 items-center gap-2.5">
-                                <span className="text-sm font-extrabold text-[#0059AD]">
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span className="text-sm font-extrabold tabular-nums text-[#0059AD]">
                                   {formatRupiah(p.harga_jual)}
                                 </span>
                                 <form action={toggleProdukAktifAction.bind(null, p.id, p.aktif)}>
                                   <button
                                     type="submit"
-                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                       p.aktif
                                         ? 'bg-emerald-50 text-emerald-700'
                                         : 'bg-slate-100 text-slate-500'
@@ -607,19 +698,45 @@ export function ProdukClient({ initialData }: ProdukClientProps) {
                                 </form>
                                 <button
                                   type="button"
-                                  onClick={() => setEditingId(p.id)}
+                                  onClick={() => {
+                                    setEditingId(p.id);
+                                    setConfirmDeleteId(null);
+                                  }}
                                   className="text-xs font-semibold text-slate-500 hover:text-[#0059AD]"
                                 >
                                   Edit
                                 </button>
-                                <form action={deleteProdukAction.bind(null, p.id)}>
+                                {!isConfirmDel ? (
                                   <button
-                                    type="submit"
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(p.id)}
                                     className="text-xs font-semibold text-rose-500 hover:underline"
                                   >
                                     Hapus
                                   </button>
-                                </form>
+                                ) : (
+                                  <form
+                                    action={async () => {
+                                      await deleteProdukAction(p.id);
+                                      setConfirmDeleteId(null);
+                                    }}
+                                    className="flex items-center gap-1"
+                                  >
+                                    <button
+                                      type="submit"
+                                      className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                                    >
+                                      Ya
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(null)}
+                                      className="text-[10px] font-semibold text-slate-500"
+                                    >
+                                      Batal
+                                    </button>
+                                  </form>
+                                )}
                               </div>
                             </div>
                           )}

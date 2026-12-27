@@ -1,0 +1,73 @@
+export interface StrukSettings {
+  headerName: string;
+  alamat: string;
+  footer: string;
+}
+
+const STORAGE_KEY = 'zunokios_struk_settings_v1';
+
+export const DEFAULT_STRUK_SETTINGS: StrukSettings = {
+  headerName: 'Zuno Kios',
+  alamat: '',
+  footer: 'Terima kasih telah bertransaksi!',
+};
+
+export function loadStrukSettings(fallbackName?: string | null): StrukSettings {
+  if (typeof window === 'undefined') {
+    return {
+      ...DEFAULT_STRUK_SETTINGS,
+      headerName: fallbackName || DEFAULT_STRUK_SETTINGS.headerName,
+    };
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return {
+        ...DEFAULT_STRUK_SETTINGS,
+        headerName: fallbackName || DEFAULT_STRUK_SETTINGS.headerName,
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<StrukSettings>;
+    return {
+      headerName: parsed.headerName || fallbackName || DEFAULT_STRUK_SETTINGS.headerName,
+      alamat: parsed.alamat ?? '',
+      footer: parsed.footer || DEFAULT_STRUK_SETTINGS.footer,
+    };
+  } catch {
+    return {
+      ...DEFAULT_STRUK_SETTINGS,
+      headerName: fallbackName || DEFAULT_STRUK_SETTINGS.headerName,
+    };
+  }
+}
+
+export function saveStrukSettings(settings: StrukSettings): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+}
+
+export function buildWhatsAppReceiptText(params: {
+  kiosNama: string;
+  alamat?: string;
+  footer?: string;
+  tgl: string;
+  kategori: string;
+  produk: string;
+  nomor?: string | null;
+  harga: number;
+}): string {
+  const lines = [
+    `*${params.kiosNama}*`,
+    ...(params.alamat ? [params.alamat] : []),
+    '------------------------',
+    `Tanggal : ${params.tgl}`,
+    `Layanan : ${params.kategori}`,
+    `Produk  : ${params.produk}`,
+    ...(params.nomor ? [`Tujuan  : ${params.nomor}`] : []),
+    `Total   : Rp ${params.harga.toLocaleString('id-ID')}`,
+    `Status  : LUNAS`,
+    '------------------------',
+    params.footer || 'Terima kasih telah bertransaksi!',
+  ];
+  return lines.join('\n');
+}

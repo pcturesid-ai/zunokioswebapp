@@ -1,12 +1,18 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   logoutAction,
   updateKiosNameAction,
   type AuthActionState,
 } from '@/modules/auth/actions';
+import {
+  DEFAULT_STRUK_SETTINGS,
+  loadStrukSettings,
+  saveStrukSettings,
+  type StrukSettings,
+} from '@/lib/receipt';
 
 interface AkunClientProps {
   kiosId: string | null;
@@ -27,17 +33,44 @@ export function AkunClient({
   totalTransaksi,
   totalProduk,
 }: AkunClientProps) {
-  const [openSection, setOpenSection] = useState<'kios' | 'billing' | null>(null);
+  const [openSection, setOpenSection] = useState<'kios' | 'billing' | 'struk' | null>(null);
   const [state, formAction, isPending] = useActionState(updateKiosNameAction, initialState);
+
+  const [struk, setStruk] = useState<StrukSettings>(() => ({
+    ...DEFAULT_STRUK_SETTINGS,
+    headerName: kiosNama || DEFAULT_STRUK_SETTINGS.headerName,
+  }));
+  const [strukSaved, setStrukSaved] = useState(false);
+
+  useEffect(() => {
+    setStruk(loadStrukSettings(kiosNama));
+  }, [kiosNama]);
 
   const displayName = kiosNama ?? 'Konter Saya';
   const initialLetter = displayName.slice(0, 1).toUpperCase();
   const handleText = email ? `@${email.split('@')[0]}` : '@zunokios';
 
+  const handleSaveStruk = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveStrukSettings(struk);
+    setStrukSaved(true);
+    setTimeout(() => setStrukSaved(false), 2500);
+  };
+
+  const handleRenewWhatsApp = () => {
+    const msg = [
+      'Halo Admin Zuno Kios, saya ingin perpanjang langganan (Rp 35.000/bulan):',
+      `Nama Kios : ${displayName}`,
+      `Email     : ${email ?? '-'}`,
+      `ID Kios   : ${kiosId ?? 'Belum dibuat'}`,
+    ].join('\n');
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
   return (
     <div className="pb-24">
       {/* Top Blue Header */}
-      <div className="bg-gradient-to-br from-[#0059AD] to-[#004182] px-4 pb-16 pt-6 text-white md:rounded-3xl md:px-6">
+      <div className="bg-gradient-to-br from-[#0059AD] via-[#004D97] to-[#003D7A] px-4 pb-16 pt-6 text-white md:rounded-3xl md:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-white/80 bg-white text-xl font-extrabold text-[#0059AD] shadow-sm">
@@ -60,7 +93,7 @@ export function AkunClient({
             type="button"
             onClick={() => setOpenSection((s) => (s === 'kios' ? null : 'kios'))}
             aria-label="Ubah Nama Konter"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 20h9" />
@@ -81,7 +114,7 @@ export function AkunClient({
             <button
               type="button"
               onClick={() => setOpenSection((s) => (s === 'billing' ? null : 'billing'))}
-              className="rounded-xl bg-[#0059AD] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004587]"
+              className="rounded-xl bg-[#0059AD] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004587] active:scale-95"
             >
               Perpanjang
             </button>
@@ -90,13 +123,15 @@ export function AkunClient({
           <div className="grid grid-cols-2 pt-3 text-center">
             <div className="border-r border-slate-100">
               <p className="text-xs font-medium text-slate-500">Total Transaksi</p>
-              <p className="mt-0.5 text-base font-extrabold text-slate-900">
+              <p className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900">
                 {totalTransaksi}
               </p>
             </div>
             <div>
               <p className="text-xs font-medium text-slate-500">Total Produk</p>
-              <p className="mt-0.5 text-base font-extrabold text-slate-900">{totalProduk}</p>
+              <p className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900">
+                {totalProduk}
+              </p>
             </div>
           </div>
         </div>
@@ -106,7 +141,7 @@ export function AkunClient({
           <button
             type="button"
             onClick={() => setOpenSection('kios')}
-            className="flex w-full items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-left"
+            className="flex w-full items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-left active:scale-[0.99]"
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-400 text-xs font-bold text-amber-700">
               i
@@ -158,7 +193,51 @@ export function AkunClient({
           </div>
         )}
 
-        {/* Inline Panel Paket Langganan */}
+        {/* Inline Panel Pengaturan Struk */}
+        {openSection === 'struk' && (
+          <div className="rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-xs">
+            <h2 className="text-sm font-bold text-slate-900">Pengaturan Struk</h2>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Dipakai otomatis saat mengirim struk WhatsApp atau cetak.
+            </p>
+            <form onSubmit={handleSaveStruk} className="mt-3 space-y-2.5">
+              {strukSaved && (
+                <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                  ✓ Pengaturan struk tersimpan!
+                </p>
+              )}
+              <input
+                type="text"
+                value={struk.headerName}
+                onChange={(e) => setStruk((s) => ({ ...s, headerName: e.target.value }))}
+                placeholder="Nama Konter di Struk"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold outline-none focus:border-[#0059AD]"
+              />
+              <input
+                type="text"
+                value={struk.alamat}
+                onChange={(e) => setStruk((s) => ({ ...s, alamat: e.target.value }))}
+                placeholder="Alamat / No. WhatsApp Konter (opsional)"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0059AD]"
+              />
+              <input
+                type="text"
+                value={struk.footer}
+                onChange={(e) => setStruk((s) => ({ ...s, footer: e.target.value }))}
+                placeholder="Catatan kaki struk"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0059AD]"
+              />
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-[#0059AD] py-2 text-xs font-extrabold text-white hover:bg-[#004587]"
+              >
+                Simpan Pengaturan Struk
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Inline Panel Paket Langganan + Perpanjang WhatsApp */}
         {openSection === 'billing' && (
           <div className="rounded-2xl border-2 border-[#0059AD] bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
@@ -177,9 +256,16 @@ export function AkunClient({
             </div>
             <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
               <li>✓ Semua fitur pembukuan &amp; kasir terbuka</li>
-              <li>✓ Multi-kasir (Owner + Kasir)</li>
-              <li>✓ Catatan kasbon, struk WhatsApp/PDF &amp; ekspor laporan</li>
+              <li>✓ Katalog produk &amp; varian tanpa batas</li>
+              <li>✓ Struk WhatsApp/PDF, kalender &amp; ekspor CSV</li>
             </ul>
+            <button
+              type="button"
+              onClick={handleRenewWhatsApp}
+              className="mt-4 w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.98]"
+            >
+              Perpanjang via WhatsApp
+            </button>
           </div>
         )}
 
@@ -241,12 +327,32 @@ export function AkunClient({
                   </svg>
                 </span>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">Layanan &amp; Operator</p>
-                  <p className="text-xs text-slate-500">Atur daftar layanan dan provider</p>
+                  <p className="text-sm font-bold text-slate-900">Layanan &amp; Prefix Operator</p>
+                  <p className="text-xs text-slate-500">Atur daftar layanan dan prefix nomor HP</p>
                 </div>
               </div>
               <span className="text-slate-400">›</span>
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setOpenSection((s) => (s === 'struk' ? null : 'struk'))}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
+            >
+              <div className="flex items-center gap-3.5">
+                <span className="text-[#0059AD]">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-1 1-3-2-3 2-3-2-3 2-3-2Z" />
+                    <path d="M8 8h8M8 12h8" />
+                  </svg>
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">Pengaturan Struk</p>
+                  <p className="text-xs text-slate-500">Nama konter, alamat &amp; catatan footer struk</p>
+                </div>
+              </div>
+              <span className="text-slate-400">›</span>
+            </button>
 
             <button
               type="button"
@@ -261,49 +367,11 @@ export function AkunClient({
                 </span>
                 <div>
                   <p className="text-sm font-bold text-slate-900">Paket Langganan</p>
-                  <p className="text-xs text-slate-500">Rp 35.000/bulan · Semua fitur terbuka</p>
+                  <p className="text-xs text-slate-500">Rp 35.000/bulan · Perpanjang via WhatsApp</p>
                 </div>
               </div>
               <span className="text-slate-400">›</span>
             </button>
-
-            <div className="flex items-center justify-between px-4 py-3.5 opacity-75">
-              <div className="flex items-center gap-3.5">
-                <span className="text-[#0059AD]">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                  </svg>
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-slate-900">Kelola Staf / Kasir</p>
-                  <p className="text-xs text-slate-500">Akun karyawan &amp; hak akses (Fase 4)</p>
-                </div>
-              </div>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                Segera
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between px-4 py-3.5 opacity-75">
-              <div className="flex items-center gap-3.5">
-                <span className="text-[#0059AD]">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                    <path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-1 1-3-2-3 2-3-2-3 2-3-2Z" />
-                    <path d="M8 8h8M8 12h8" />
-                  </svg>
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-slate-900">Pengaturan Struk</p>
-                  <p className="text-xs text-slate-500">Logo, header, footer &amp; ukuran kertas (Fase 2)</p>
-                </div>
-              </div>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                Segera
-              </span>
-            </div>
           </div>
         </div>
 
@@ -312,8 +380,8 @@ export function AkunClient({
           <h2 className="mb-2.5 px-1 text-sm font-bold text-slate-800">Aktivitas &amp; Akun</h2>
           <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-xs">
             <Link
-              href="/dashboard/transaksi"
-              className="flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50"
+              href="/dashboard/rekap"
+              className="flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50 active:scale-[0.99] active:bg-slate-100"
             >
               <div className="flex items-center gap-3.5">
                 <span className="text-[#0059AD]">
@@ -323,8 +391,8 @@ export function AkunClient({
                   </svg>
                 </span>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">Riwayat &amp; Laporan</p>
-                  <p className="text-xs text-slate-500">Lihat seluruh transaksi konter</p>
+                  <p className="text-sm font-bold text-slate-900">Rekap &amp; Ekspor Laporan</p>
+                  <p className="text-xs text-slate-500">Kalender transaksi &amp; unduh CSV Excel</p>
                 </div>
               </div>
               <span className="text-slate-400">›</span>
@@ -333,7 +401,7 @@ export function AkunClient({
             <form action={logoutAction}>
               <button
                 type="submit"
-                className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-rose-50/50"
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-rose-50/50 active:bg-rose-50"
               >
                 <div className="flex items-center gap-3.5">
                   <span className="text-rose-600">

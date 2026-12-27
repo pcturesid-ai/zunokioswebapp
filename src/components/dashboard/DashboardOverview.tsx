@@ -3,8 +3,13 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Transaksi } from '@/modules/transaksi/types';
-import { formatRupiah, formatTanggalPendek, todayIso } from '@/lib/format';
-import { getLayananIcon } from '@/modules/layanan/constants';
+import {
+  formatRupiah,
+  formatTanggalPendek,
+  shiftDateIso,
+  todayIso,
+} from '@/lib/format';
+import { LAYANAN_STANDAR, getLayananIcon } from '@/modules/layanan/constants';
 
 interface DashboardOverviewProps {
   transaksi: Transaksi[];
@@ -22,30 +27,35 @@ const LAYANAN_LAINNYA = [
   { name: 'Trf Bank', label: 'Trf Bank', icon: '/assets/icons/trf-bank.png' },
   { name: 'BPJS', label: 'BPJS', icon: '/assets/icons/bpjs.png' },
   { name: 'PDAM', label: 'PDAM', icon: '/assets/icons/pdam.png' },
-  { name: 'Voucher Gosok', label: 'Voucher', icon: '/assets/icons/voucher-gosok.png' },
 ];
 
 export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProps) {
   const [hideAmount, setHideAmount] = useState(false);
-
+  const [showAllLayanan, setShowAllLayanan] = useState(false);
   const today = todayIso();
+  const [selectedDay, setSelectedDay] = useState<string>(today);
   const monthPrefix = today.slice(0, 7);
 
   const stats = useMemo(() => {
     let omzetHariIni = 0;
     let labaHariIni = 0;
+    let pengeluaranHariIni = 0;
     let omzetBulanIni = 0;
     let labaBulanIni = 0;
 
     for (const t of transaksi) {
-      if (t.jenis !== 'penjualan') continue;
-      const laba = t.harga - t.modal;
+      const isPenjualan = t.jenis === 'penjualan';
+      const laba = isPenjualan ? t.harga - t.modal : 0;
 
       if (t.tgl === today) {
-        omzetHariIni += t.harga;
-        labaHariIni += laba;
+        if (isPenjualan) {
+          omzetHariIni += t.harga;
+          labaHariIni += laba;
+        } else {
+          pengeluaranHariIni += t.harga;
+        }
       }
-      if (t.tgl.startsWith(monthPrefix)) {
+      if (t.tgl.startsWith(monthPrefix) && isPenjualan) {
         omzetBulanIni += t.harga;
         labaBulanIni += laba;
       }
@@ -53,11 +63,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
 
     const days: { tgl: string; label: string; omzet: number; laba: number }[] = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate(),
-      ).padStart(2, '0')}`;
+      const iso = shiftDateIso(today, -i);
       days.push({ tgl: iso, label: formatTanggalPendek(iso), omzet: 0, laba: 0 });
     }
     const dayMap = new Map(days.map((d) => [d.tgl, d]));
@@ -71,15 +77,26 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
     }
     const maxOmzet = Math.max(1, ...days.map((d) => d.omzet));
 
-    return { omzetHariIni, labaHariIni, omzetBulanIni, labaBulanIni, days, maxOmzet };
+    return {
+      omzetHariIni,
+      labaHariIni,
+      pengeluaranHariIni,
+      omzetBulanIni,
+      labaBulanIni,
+      days,
+      maxOmzet,
+    };
   }, [transaksi, today, monthPrefix]);
+
+  const activeDayStat =
+    stats.days.find((d) => d.tgl === selectedDay) ?? stats.days[stats.days.length - 1];
 
   const mask = (value: number) => (hideAmount ? 'Rp ••••••' : formatRupiah(value));
 
   return (
     <div className="pb-6">
-      {/* Top Blue Header Banner (Zuno Kios Blue) */}
-      <div className="bg-gradient-to-br from-[#0059AD] to-[#004182] px-4 pb-16 pt-5 text-white md:rounded-3xl md:px-6 md:pt-6">
+      {/* Top Blue Header */}
+      <div className="bg-gradient-to-br from-[#0059AD] via-[#004D97] to-[#003D7A] px-4 pb-16 pt-5 text-white md:rounded-3xl md:px-6 md:pt-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white p-1.5 shadow-sm">
@@ -101,30 +118,30 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
 
           <div className="flex shrink-0 items-center gap-2">
             <Link
-              href="/dashboard/transaksi"
-              aria-label="Riwayat Transaksi"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0059AD] shadow-xs transition hover:bg-blue-50"
+              href="/dashboard/rekap"
+              aria-label="Rekap & Kalender"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0059AD] shadow-xs transition hover:bg-blue-50 active:scale-95"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
               </svg>
             </Link>
             <Link
               href="/dashboard/billing"
-              aria-label="Paket Langganan"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFC107] text-slate-900 shadow-xs transition hover:brightness-95"
+              aria-label="Akun & Pengaturan"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFC107] text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="8" r="5" />
+                <circle cx="12" cy="8" r="4.5" />
                 <path d="M20 21a8 8 0 1 0-16 0" />
               </svg>
-              <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[#0059AD] bg-rose-500" />
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Overlapping Floating Summary Card */}
+      {/* Floating Cards */}
       <div className="mx-4 -mt-11 space-y-4 md:mx-0">
         <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
           {/* 2-Column Omzet & Laba */}
@@ -138,10 +155,19 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
                   aria-label="Toggle nominal"
                   className="text-[#0059AD]"
                 >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
+                  {hideAmount ? (
+                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                      <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                      <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                      <line x1="2" x2="22" y1="2" y2="22" />
+                    </svg>
+                  ) : (
+                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  )}
                 </button>
               </div>
               <p className="mt-1 truncate text-lg font-extrabold tabular-nums text-slate-900 sm:text-2xl">
@@ -161,7 +187,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
                 {mask(stats.labaHariIni)}
               </p>
               <Link
-                href="/dashboard/transaksi"
+                href="/dashboard/rekap"
                 className="mt-1 inline-flex items-center text-xs font-semibold text-[#0059AD] hover:underline"
               >
                 Detail ›
@@ -177,8 +203,8 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0059AD] text-white">
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
+                  <path d="M3 3v18h18" />
+                  <path d="M8 16v-4M13 16V8M18 16v-6" />
                 </svg>
               </span>
               Rekap
@@ -211,41 +237,44 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
 
           {/* Info Strip */}
           <Link
-            href="/dashboard/billing"
+            href="/dashboard/rekap"
             className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-medium text-slate-700 transition active:scale-[0.99] active:bg-[#dce8f7]"
           >
             <span className="truncate">
               <span className="mr-1.5 font-bold text-[#0059AD]">INFO</span>
-              Omzet bulan ini {mask(stats.omzetBulanIni)} · Laba {mask(stats.labaBulanIni)}
+              {stats.pengeluaranHariIni > 0
+                ? `Keluar hari ini ${mask(stats.pengeluaranHariIni)} · `
+                : ''}
+              Bulan ini: {mask(stats.omzetBulanIni)} (Laba {mask(stats.labaBulanIni)})
             </span>
             <span className="shrink-0 font-bold text-[#0059AD]">›</span>
           </Link>
         </div>
 
-        {/* Promo / Banner Card Zuno Kios */}
+        {/* Promo / Banner Card Pengeluaran & Kasir Cepat */}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0059AD] to-[#0073DE] p-4 text-white shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <span className="inline-block rounded-full bg-[#FFC107] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-slate-900">
-                Zuno Kios Pro
+                Kasir Konter
               </span>
               <h2 className="mt-1.5 text-base font-extrabold leading-snug">
-                Catat Penjualan Konter Lebih Cepat!
+                Ada Belanja Stok atau Biaya Konter?
               </h2>
               <p className="mt-0.5 text-xs text-blue-100">
-                Pilih layanan di bawah untuk langsung input transaksi.
+                Catat pengeluaran supaya perhitungan arus kas tetap akurat.
               </p>
             </div>
             <Link
-              href="/dashboard/kasir"
+              href="/dashboard/kasir?jenis=pengeluaran"
               className="shrink-0 rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
             >
-              Catat →
+              + Keluar
             </Link>
           </div>
         </div>
 
-        {/* Layanan Utama Grid (4 kolom circular icons) */}
+        {/* Layanan Utama Grid */}
         <div className="rounded-2xl bg-white p-4 shadow-xs">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 sm:text-base">Layanan Utama</h2>
@@ -277,7 +306,7 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
           </div>
         </div>
 
-        {/* Layanan Populer / PPOB */}
+        {/* Tagihan & Lainnya + Tombol Semua Layanan */}
         <div className="rounded-2xl bg-white p-4 shadow-xs">
           <h2 className="mb-4 text-sm font-bold text-slate-900 sm:text-base">
             Tagihan &amp; Lainnya
@@ -299,15 +328,39 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
                 <span className="text-[11px] font-semibold text-slate-700">{svc.label}</span>
               </Link>
             ))}
+
+            <button
+              type="button"
+              onClick={() => setShowAllLayanan(true)}
+              className="group flex flex-col items-center gap-1.5 text-center transition-transform duration-150 active:scale-90"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF4FB] text-[#0059AD] transition group-hover:bg-[#0059AD]/15">
+                <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+              </div>
+              <span className="text-[11px] font-semibold text-slate-700">Semua (24)</span>
+            </button>
           </div>
         </div>
 
-        {/* Grafik 7 Hari & Transaksi Terbaru */}
+        {/* Grafik 7 Hari Interaktif & Transaksi Terbaru */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="rounded-2xl bg-white p-4 shadow-xs">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">Grafik 7 Hari</h2>
-              <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Grafik 7 Hari</h2>
+                {activeDayStat && (
+                  <p className="text-[11px] font-semibold text-[#0059AD]">
+                    {activeDayStat.label}: Omzet {mask(activeDayStat.omzet)} · Laba{' '}
+                    {mask(activeDayStat.laba)}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5 text-[11px] font-medium text-slate-500">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-[#0059AD]" /> Omzet
                 </span>
@@ -316,12 +369,21 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
                 </span>
               </div>
             </div>
-            <div className="flex h-36 items-end gap-2 border-b border-slate-100 pb-2 pt-2">
+
+            <div className="flex h-36 items-end gap-1.5 border-b border-slate-100 pb-2 pt-3">
               {stats.days.map((d) => {
                 const omzetPct = Math.round((d.omzet / stats.maxOmzet) * 100);
                 const labaPct = Math.round((d.laba / stats.maxOmzet) * 100);
+                const isSelected = activeDayStat?.tgl === d.tgl;
                 return (
-                  <div key={d.tgl} className="flex flex-1 flex-col items-center gap-1">
+                  <button
+                    key={d.tgl}
+                    type="button"
+                    onClick={() => setSelectedDay(d.tgl)}
+                    className={`flex flex-1 flex-col items-center gap-1 rounded-xl py-1 transition active:scale-95 ${
+                      isSelected ? 'bg-[#EEF4FB]' : 'hover:bg-slate-50'
+                    }`}
+                  >
                     <div className="flex h-24 w-full items-end justify-center gap-1">
                       <div
                         className="w-2.5 rounded-t-full bg-[#0059AD]"
@@ -332,8 +394,14 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
                         style={{ height: `${Math.max(labaPct, d.laba > 0 ? 8 : 4)}%` }}
                       />
                     </div>
-                    <span className="text-[10px] font-medium text-slate-400">{d.label}</span>
-                  </div>
+                    <span
+                      className={`text-[10px] font-bold ${
+                        isSelected ? 'text-[#0059AD]' : 'text-slate-400'
+                      }`}
+                    >
+                      {d.label}
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -359,32 +427,38 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
                   const icon = getLayananIcon(t.kategori);
                   const isPenjualan = t.jenis === 'penjualan';
                   return (
-                    <li key={t.id} className="flex items-center justify-between gap-2 py-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        {icon && (
-                          <img
-                            src={icon}
-                            alt=""
-                            className="h-8 w-8 rounded-full bg-[#EEF4FB] p-1.5 object-contain"
-                          />
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-slate-800">
-                            {t.kategori}
-                          </p>
-                          <p className="truncate text-[11px] text-slate-400">
-                            {t.nomor || t.tgl}
-                          </p>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-xs font-bold ${
-                          isPenjualan ? 'text-slate-900' : 'text-rose-600'
-                        }`}
+                    <li key={t.id}>
+                      <Link
+                        href="/dashboard/transaksi"
+                        className="flex items-center justify-between gap-2 py-2.5 transition active:bg-slate-50"
                       >
-                        {isPenjualan ? '+' : '-'}
-                        {mask(t.harga)}
-                      </span>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {icon && (
+                            <img
+                              src={icon}
+                              alt=""
+                              className="h-8 w-8 rounded-full bg-[#EEF4FB] p-1.5 object-contain"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-slate-800">
+                              {t.ket || t.kategori}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-400">
+                              {t.nomor ? `${t.nomor} · ` : ''}
+                              {t.tgl}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 text-xs font-extrabold tabular-nums ${
+                            isPenjualan ? 'text-slate-900' : 'text-rose-600'
+                          }`}
+                        >
+                          {isPenjualan ? '+' : '-'}
+                          {mask(t.harga)}
+                        </span>
+                      </Link>
                     </li>
                   );
                 })}
@@ -393,6 +467,59 @@ export function DashboardOverview({ transaksi, kiosNama }: DashboardOverviewProp
           </div>
         </div>
       </div>
+
+      {/* Modal Semua 24 Layanan */}
+      {showAllLayanan && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 backdrop-blur-[1px] sm:items-center sm:p-4"
+          onClick={() => setShowAllLayanan(false)}
+        >
+          <div
+            className="max-h-[82vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Semua Layanan Konter
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Pilih layanan untuk langsung catat transaksi
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAllLayanan(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600 hover:bg-slate-200"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-3 pb-4">
+              {LAYANAN_STANDAR.map((svc) => (
+                <Link
+                  key={svc.nama}
+                  href={`/dashboard/kasir?kategori=${encodeURIComponent(svc.nama)}`}
+                  onClick={() => setShowAllLayanan(false)}
+                  className="flex flex-col items-center gap-1.5 rounded-xl p-1.5 text-center transition active:scale-90 active:bg-slate-50"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF4FB] p-2.5">
+                    <img
+                      src={`/assets/icons/${svc.icon}.png`}
+                      alt={svc.nama}
+                      className="h-7 w-7 object-contain"
+                    />
+                  </div>
+                  <span className="line-clamp-2 text-[10px] font-semibold leading-tight text-slate-700">
+                    {svc.nama}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

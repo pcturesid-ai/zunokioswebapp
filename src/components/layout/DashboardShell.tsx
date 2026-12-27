@@ -97,7 +97,7 @@ export function DashboardShell({
       </Suspense>
 
       {/* Sidebar Desktop */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white md:flex print:hidden">
         <div className="flex h-16 items-center border-b border-slate-100 px-5">
           <img src="/assets/logo-left-tag.png" alt="Zuno Kios" className="h-9 w-auto" />
         </div>
@@ -164,7 +164,7 @@ export function DashboardShell({
 
       {/* Bottom Navigation Mobile (4 menu: Beranda, Riwayat, Rekap, Akun) */}
       {!isKasirRoute && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-2 pb-1.5 pt-1.5 backdrop-blur shadow-[0_-4px_20px_rgba(0,0,0,0.04)] md:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-2 pb-1.5 pt-1.5 backdrop-blur shadow-[0_-4px_20px_rgba(0,0,0,0.04)] md:hidden print:hidden">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const loading = pendingHref === item.href;

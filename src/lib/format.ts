@@ -44,3 +44,45 @@ export function formatTanggalPanjang(iso: string): string {
     year: 'numeric',
   });
 }
+
+export function formatTanggalWaktuWib(
+  isoTimestamp?: string | null,
+  fallbackTgl?: string,
+): string {
+  if (isoTimestamp) {
+    const dt = new Date(isoTimestamp);
+    if (!Number.isNaN(dt.getTime())) {
+      const tgl = dt.toLocaleDateString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+      const jam = dt
+        .toLocaleTimeString('id-ID', {
+          timeZone: 'Asia/Jakarta',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        })
+        .replace(/\./g, ':');
+      return `${tgl}, ${jam} WIB`;
+    }
+  }
+  return fallbackTgl ? formatTanggalPanjang(fallbackTgl) : '-';
+}
+
+export function formatJamWib(isoTimestamp?: string | null): string | null {
+  if (!isoTimestamp) return null;
+  const dt = new Date(isoTimestamp);
+  if (Number.isNaN(dt.getTime())) return null;
+  const jam = dt
+    .toLocaleTimeString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+    .replace(/\./g, ':');
+  return `${jam} WIB`;
+}

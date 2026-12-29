@@ -235,12 +235,17 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
                 <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
                   {group.items.map((t) => {
                     const isPenjualan = t.jenis === 'penjualan';
-                    const jamCompact = formatJamWib(t.created_at)?.replace(' WIB', '') ?? '';
+                        const jamCompact = formatJamWib(t.created_at)?.replace(' WIB', '') ?? '';
                     const subTitle = t.nomor?.trim() ? t.nomor.trim() : t.kategori;
                     const metaParts = [
                       jamCompact,
                       t.nomor?.trim() ? t.kategori : null,
-                      `#${t.id}`,
+                      t.kode_nota ? t.kode_nota : `#${t.id}`,
+                      t.nama_pelanggan ? t.nama_pelanggan : null,
+                    ].filter(Boolean);
+                    const walletParts = [
+                      t.dompet_modal_nama ? `Modal: ${t.dompet_modal_nama}` : null,
+                      t.dompet_terima_nama ? `Ke: ${t.dompet_terima_nama}` : null,
                     ].filter(Boolean);
 
                     return (
@@ -296,6 +301,11 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
                             <p className="mt-0.5 truncate text-[11px] text-slate-400">
                               {metaParts.join(' • ')}
                             </p>
+                            {walletParts.length > 0 && (
+                              <p className="mt-0.5 truncate text-[10px] font-semibold text-[#0059AD]/80">
+                                {walletParts.join(' → ')}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -333,6 +343,11 @@ export function TransaksiClient({ initialData, kiosNama }: TransaksiClientProps)
       {selectedItem && (
         <DetailTransaksiModal
           item={selectedItem}
+          siblingItems={
+            selectedItem.kode_nota
+              ? initialData.filter((x) => x.kode_nota === selectedItem.kode_nota)
+              : []
+          }
           kiosNama={kiosNama}
           onClose={() => setSelectedItem(null)}
         />

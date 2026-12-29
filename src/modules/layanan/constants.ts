@@ -77,6 +77,18 @@ export const SERIALIZED_CATEGORIES = new Set([
   'Aktivasi Kartu Perdana',
 ]);
 
+export const TAGIHAN_DINAMIS_CATEGORIES = new Set([
+  'BPJS',
+  'PDAM',
+  'PLN Pascabayar',
+  'Pulsa Pascabayar',
+  'Telkom',
+  'TV Pascabayar',
+  'TV Kabel',
+  'PGN',
+  'Finance',
+]);
+
 export function isSerialReceiptCategory(kategori: string, ket?: string | null): boolean {
   if (SERIALIZED_CATEGORIES.has(kategori)) return true;
   const text = `${kategori} ${ket ?? ''}`.toLowerCase();

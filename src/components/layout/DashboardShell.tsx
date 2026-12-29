@@ -90,7 +90,8 @@ export function DashboardShell({
       ? pathname === '/dashboard' ||
         isKasirRoute ||
         pathname.startsWith('/dashboard/stok-voucher') ||
-        pathname.startsWith('/dashboard/produk')
+        pathname.startsWith('/dashboard/produk') ||
+        pathname.startsWith('/dashboard/dompet')
       : pathname.startsWith(href);
 
   const handleNavClick = (href: string) => {

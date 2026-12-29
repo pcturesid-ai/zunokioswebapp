@@ -11,9 +11,11 @@ import {
 } from '@/lib/format';
 import { LAYANAN_STANDAR, getLayananIcon } from '@/modules/layanan/constants';
 import type { PlatformAnnouncement } from '@/modules/admin/types';
+import { TIPE_DOMPET_LABEL, type Dompet } from '@/modules/dompet/types';
 
 interface DashboardOverviewProps {
   transaksi: Transaksi[];
+  dompetList?: Dompet[];
   kiosNama: string | null;
   isPlatformAdmin?: boolean;
   announcements?: PlatformAnnouncement[];
@@ -41,6 +43,7 @@ const LAYANAN_LAINNYA = [
 
 export function DashboardOverview({
   transaksi,
+  dompetList = [],
   kiosNama,
   isPlatformAdmin = false,
   announcements = [],
@@ -292,6 +295,46 @@ export function DashboardOverview({
             <span className="shrink-0 font-bold text-[#0059AD]">›</span>
           </Link>
         </div>
+
+        {/* Dompet & Saldo Konter Strip */}
+        {dompetList.length > 0 && (
+          <div className="rounded-2xl bg-white p-4 shadow-xs">
+            <div className="mb-2.5 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900">Dompet &amp; Saldo</h2>
+              <Link
+                href="/dashboard/dompet"
+                className="rounded-full bg-[#EEF4FB] px-3 py-1 text-[11px] font-semibold text-[#0059AD] transition active:scale-95"
+              >
+                Kelola / Mutasi ›
+              </Link>
+            </div>
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {dompetList
+                .filter((d) => d.aktif)
+                .map((d) => (
+                  <Link
+                    key={d.id}
+                    href="/dashboard/dompet"
+                    className="min-w-[140px] shrink-0 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3 py-2.5 transition hover:border-[#0059AD]/50 active:scale-95"
+                  >
+                    <p className="text-[10px] font-bold uppercase text-slate-400">
+                      {TIPE_DOMPET_LABEL[d.tipe]}
+                    </p>
+                    <p className="truncate text-xs font-extrabold text-slate-800">
+                      {d.nama}
+                    </p>
+                    <p
+                      className={`mt-1 text-sm font-extrabold tabular-nums ${
+                        d.saldo < 0 ? 'text-rose-600' : 'text-[#0059AD]'
+                      }`}
+                    >
+                      {mask(d.saldo)}
+                    </p>
+                  </Link>
+                ))}
+            </div>
+          </div>
+        )}
 
         {/* Promo / Banner Card Pengeluaran & Kasir Cepat */}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0059AD] to-[#0073DE] p-4 text-white shadow-sm">

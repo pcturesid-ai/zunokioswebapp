@@ -4,17 +4,23 @@ import { useState } from 'react';
 import type { Transaksi } from '@/modules/transaksi/types';
 import { deleteTransaksiAction } from '@/modules/transaksi/actions';
 import { formatRupiah, formatTanggalWaktuWib } from '@/lib/format';
-import { buildWhatsAppReceiptText, loadStrukSettings } from '@/lib/receipt';
+import {
+  buildWhatsAppCombinedReceiptText,
+  buildWhatsAppReceiptText,
+  loadStrukSettings,
+} from '@/lib/receipt';
 import { isSerialReceiptCategory } from '@/modules/layanan/constants';
 
 interface DetailTransaksiModalProps {
   item: Transaksi;
+  siblingItems?: Transaksi[];
   kiosNama?: string | null;
   onClose: () => void;
 }
 
 export function DetailTransaksiModal({
   item,
+  siblingItems = [],
   kiosNama,
   onClose,
 }: DetailTransaksiModalProps) {
@@ -24,6 +30,10 @@ export function DetailTransaksiModal({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const isPenjualan = item.jenis === 'penjualan';
+  const hasCombinedNota = Boolean(item.kode_nota && siblingItems.length > 1);
+  const combinedTotal = hasCombinedNota
+    ? siblingItems.reduce((sum, x) => sum + x.harga, 0)
+    : item.harga;
   const isSerialItem = isSerialReceiptCategory(item.kategori, item.ket);
   const displayRef = item.nomor?.trim()
     ? item.nomor.trim()
@@ -50,21 +60,40 @@ export function DetailTransaksiModal({
 
   const handleShare = async () => {
     const struk = loadStrukSettings(kiosNama);
-    const text = buildWhatsAppReceiptText({
-      kiosNama: struk.headerName,
-      alamat: struk.alamat,
-      footer: struk.footer,
-      tgl: tanggalWib,
-      kategori: item.kategori,
-      produk: item.ket || item.kategori,
-      nomor: item.nomor,
-      harga: item.harga,
-    });
+    const text = hasCombinedNota
+      ? buildWhatsAppCombinedReceiptText({
+          kiosNama: struk.headerName,
+          alamat: struk.alamat,
+          footer: struk.footer,
+          tgl: tanggalWib,
+          kodeNota: item.kode_nota || `NK-${item.id}`,
+          namaPelanggan: item.nama_pelanggan,
+          dompetTerimaNama: item.dompet_terima_nama,
+          items: siblingItems.map((s) => ({
+            kategori: s.kategori,
+            ket: s.ket || s.kategori,
+            nomor: s.nomor,
+            harga: s.harga,
+          })),
+          totalHarga: combinedTotal,
+        })
+      : buildWhatsAppReceiptText({
+          kiosNama: struk.headerName,
+          alamat: struk.alamat,
+          footer: struk.footer,
+          tgl: tanggalWib,
+          kategori: item.kategori,
+          produk: item.ket || item.kategori,
+          nomor: item.nomor,
+          harga: item.harga,
+        });
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: `Struk ${item.ket || item.kategori}`,
+          title: hasCombinedNota
+            ? `Struk Gabungan ${item.kode_nota}`
+            : `Struk ${item.ket || item.kategori}`,
           text,
         });
         return;
@@ -318,6 +347,22 @@ export function DetailTransaksiModal({
                       #{item.id}
                     </dd>
                   </div>
+                  {item.kode_nota && (
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-slate-500">Kode Nota</dt>
+                      <dd className="text-right font-mono font-bold text-[#0059AD]">
+                        {item.kode_nota}
+                      </dd>
+                    </div>
+                  )}
+                  {item.nama_pelanggan && (
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-slate-500">Pelanggan</dt>
+                      <dd className="text-right font-bold text-slate-900">
+                        {item.nama_pelanggan}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-3 py-3">
                     <dt className="text-slate-500">Kategori</dt>
                     <dd className="text-right font-bold text-slate-900">{item.kategori}</dd>
@@ -328,6 +373,24 @@ export function DetailTransaksiModal({
                       {kiosNama || 'Zuno Kios'}
                     </dd>
                   </div>
+                  {item.dompet_modal_nama && (
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-slate-500">
+                        {isPenjualan ? 'Dompet Modal' : 'Dompet Keluar'}
+                      </dt>
+                      <dd className="text-right font-bold text-slate-900">
+                        {item.dompet_modal_nama}
+                      </dd>
+                    </div>
+                  )}
+                  {isPenjualan && item.dompet_terima_nama && (
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-slate-500">Dompet Terima</dt>
+                      <dd className="text-right font-bold text-emerald-700">
+                        {item.dompet_terima_nama}
+                      </dd>
+                    </div>
+                  )}
                   {item.nomor?.trim() && (
                     <div className="flex items-center justify-between gap-3 py-3">
                       <dt className="text-slate-500">No. Tujuan</dt>
@@ -347,6 +410,36 @@ export function DetailTransaksiModal({
                     </dd>
                   </div>
                 </dl>
+
+                {/* Ringkasan Item Lain dalam Nota Gabungan */}
+                {hasCombinedNota && (
+                  <div className="mt-3 rounded-2xl border border-[#0059AD]/20 bg-[#EEF4FB]/60 p-3.5 text-xs">
+                    <p className="font-extrabold text-[#0059AD]">
+                      Nota Gabungan ({siblingItems.length} Item)
+                    </p>
+                    <div className="mt-2 space-y-1.5">
+                      {siblingItems.map((sib, idx) => (
+                        <div
+                          key={sib.id}
+                          className={`flex items-start justify-between gap-2 ${
+                            sib.id === item.id ? 'font-extrabold text-slate-900' : 'text-slate-600'
+                          }`}
+                        >
+                          <span className="truncate">
+                            {idx + 1}. {sib.ket || sib.kategori}
+                          </span>
+                          <span className="shrink-0 tabular-nums">
+                            {formatRupiah(sib.harga)}
+                          </span>
+                        </div>
+                      ))}
+                      <div className="flex items-center justify-between border-t border-[#0059AD]/20 pt-1.5 font-extrabold text-[#0059AD]">
+                        <span>Total Nota</span>
+                        <span className="tabular-nums">{formatRupiah(combinedTotal)}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Collapsible Rincian Harga */}
                 <div className="border-t border-slate-100 pt-3">
@@ -464,7 +557,7 @@ export function DetailTransaksiModal({
               <circle cx="18" cy="19" r="3" />
               <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
             </svg>
-            Bagikan
+            {hasCombinedNota ? `Bagikan Nota (${siblingItems.length})` : 'Bagikan'}
           </button>
         </div>
       </div>

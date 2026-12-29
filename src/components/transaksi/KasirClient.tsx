@@ -7,6 +7,7 @@ import { createTransaksiAction, type ActionResult } from '@/modules/transaksi/ac
 import {
   LAYANAN_STANDAR,
   SERIALIZED_CATEGORIES,
+  TAGIHAN_DINAMIS_CATEGORIES,
   getLayananIcon,
   getServiceInputConfig,
   isSerialReceiptCategory,
@@ -14,6 +15,12 @@ import {
 import { detectOperatorsFromPhone } from '@/modules/layanan/operatorDetect';
 import type { OperatorItem } from '@/modules/layanan/queries';
 import type { StokUnit } from '@/modules/stok/types';
+import {
+  pickDefaultDompetModal,
+  pickDefaultDompetTerima,
+  type Dompet,
+} from '@/modules/dompet/types';
+import type { HoldBill, NotaCartItem } from '@/modules/holdbill/types';
 import {
   BANK_TUJUAN_STANDAR,
   DEFAULT_TARIF_TRANSFER,
@@ -23,12 +30,15 @@ import {
 import { formatRupiah, todayIso } from '@/lib/format';
 import { buildWhatsAppReceiptText, loadStrukSettings } from '@/lib/receipt';
 import { BarcodeScannerModal } from '@/components/ui/BarcodeScannerModal';
+import { NotaCheckoutSheet } from './NotaCheckoutSheet';
 
 interface KasirClientProps {
   produkList: Produk[];
   operators: OperatorItem[];
   tarifTransferList?: TarifTransferBank[];
   stokUnits?: StokUnit[];
+  dompetList?: Dompet[];
+  initialHoldBills?: HoldBill[];
   kiosNama?: string | null;
   initialKategori?: string;
   initialJenis?: 'penjualan' | 'pengeluaran';
@@ -38,18 +48,33 @@ interface KasirClientProps {
 const initialState: ActionResult = {};
 const KAT_PENGELUARAN = ['Stok', 'Sewa', 'Listrik', 'Gaji', 'Transport', 'Lainnya'];
 const QUICK_TRF_NOMINALS = [50000, 100000, 200000, 500000, 1000000, 2000000];
+const QUICK_TAGIHAN_ADMIN = [1500, 2000, 2500, 3000, 5000];
+
+function makeClientId(): string {
+  return `it_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
 
 export function KasirClient({
   produkList,
   operators,
   tarifTransferList = [],
   stokUnits = [],
+  dompetList = [],
+  initialHoldBills = [],
   kiosNama,
   initialKategori,
   initialJenis = 'penjualan',
   initialNomor = '',
 }: KasirClientProps) {
-  const isLockedKategori = Boolean(initialKategori);
+  const activeDompet = useMemo(
+    () => dompetList.filter((d) => d.aktif),
+    [dompetList],
+  );
+  const defaultDompetTerimaId = useMemo(
+    () => pickDefaultDompetTerima(dompetList),
+    [dompetList],
+  );
+
   const [jenisForm, setJenisForm] = useState<'penjualan' | 'pengeluaran'>(initialJenis);
   const [kategori, setKategori] = useState(
     initialKategori || (initialJenis === 'pengeluaran' ? 'Stok' : 'Pulsa Reguler'),
@@ -66,6 +91,26 @@ export function KasirClient({
   const [modal, setModal] = useState('');
   const [ket, setKet] = useState('');
   const [receipt, setReceipt] = useState<ActionResult['saved'] | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Dompet pilihan untuk transaksi saat ini
+  const [dompetModalId, setDompetModalId] = useState<number | null>(() =>
+    pickDefaultDompetModal({
+      dompetList,
+      kategori: initialKategori || 'Pulsa Reguler',
+    }),
+  );
+  const [dompetTerimaId, setDompetTerimaId] = useState<number | null>(
+    defaultDompetTerimaId,
+  );
+  const [userPickedModalWallet, setUserPickedModalWallet] = useState(false);
+
+  // State Keranjang Nota & Hold Bill
+  const [cart, setCart] = useState<NotaCartItem[]>([]);
+  const [namaPelanggan, setNamaPelanggan] = useState('');
+  const [activeHoldBillId, setActiveHoldBillId] = useState<number | null>(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [holdListOpen, setHoldListOpen] = useState(false);
 
   // State khusus Transfer Bank
   const [trfBank, setTrfBank] = useState('BRI');
@@ -75,10 +120,26 @@ export function KasirClient({
   const [trfAdmin, setTrfAdmin] = useState('');
   const [trfModalAdmin, setTrfModalAdmin] = useState('');
 
+  // State khusus Kalkulator Tagihan PPOB Dinamis
+  const [useDynamicBill, setUseDynamicBill] = useState(false);
+  const [tagihanNominal, setTagihanNominal] = useState('');
+  const [tagihanAdmin, setTagihanAdmin] = useState('2500');
+  const [tagihanModal, setTagihanModal] = useState('');
+  const [tagihanNama, setTagihanNama] = useState('');
+
   const [state, formAction, isPending] = useActionState(createTransaksiAction, initialState);
 
   const isTransferBankMode = jenisForm === 'penjualan' && kategori === 'Trf Bank';
   const isBarcodeCategory = SERIALIZED_CATEGORIES.has(kategori);
+  const isTagihanDinamisCategory =
+    jenisForm === 'penjualan' &&
+    !isTransferBankMode &&
+    TAGIHAN_DINAMIS_CATEGORIES.has(kategori);
+  const isTagihanMode =
+    jenisForm === 'penjualan' &&
+    !isTransferBankMode &&
+    (isTagihanDinamisCategory || useDynamicBill);
+
   const usingDefaultTarif = tarifTransferList.length === 0;
   const effectiveTarifTiers = usingDefaultTarif
     ? DEFAULT_TARIF_TRANSFER
@@ -86,7 +147,45 @@ export function KasirClient({
 
   const serviceConfig = useMemo(() => getServiceInputConfig(kategori), [kategori]);
 
-  // Peta SN/IMEI untuk pencocokan cepat saat scan barcode / ketik manual
+  // Set dompet modal otomatis mengikuti layanan/produk/bank bila user belum override manual
+  const selectedProduk = useMemo(
+    () => produkList.find((p) => p.id === selectedProdukId) ?? null,
+    [produkList, selectedProdukId],
+  );
+
+  useEffect(() => {
+    if (dompetTerimaId === null && defaultDompetTerimaId !== null) {
+      setDompetTerimaId(defaultDompetTerimaId);
+    }
+  }, [dompetTerimaId, defaultDompetTerimaId]);
+
+  useEffect(() => {
+    if (userPickedModalWallet) return;
+    if (jenisForm === 'pengeluaran') {
+      setDompetModalId(defaultDompetTerimaId);
+      return;
+    }
+    const auto = pickDefaultDompetModal({
+      dompetList,
+      kategori,
+      produkNama: selectedProduk?.nama,
+      trfBank: isTransferBankMode ? trfBank : undefined,
+      hasPhysicalStok: Boolean(selectedStokUnitId),
+    });
+    setDompetModalId(auto);
+  }, [
+    userPickedModalWallet,
+    jenisForm,
+    kategori,
+    selectedProduk?.nama,
+    isTransferBankMode,
+    trfBank,
+    selectedStokUnitId,
+    dompetList,
+    defaultDompetTerimaId,
+  ]);
+
+  // Peta SN/IMEI untuk pencocokan cepat (khusus 3 kategori fisik)
   const stokByCodeMap = useMemo(() => {
     const map = new Map<string, StokUnit>();
     for (const unit of stokUnits) {
@@ -148,7 +247,6 @@ export function KasirClient({
     return productGroups[0];
   }, [productGroups, activeGroup]);
 
-  // Jika sedang mencari teks, cari lintas semua grup dalam kategori & operator aktif
   const visibleVariants = useMemo(() => {
     if (jenisForm !== 'penjualan') return [];
     const q = productSearch.trim().toLowerCase();
@@ -165,7 +263,7 @@ export function KasirClient({
     );
   }, [jenisForm, baseCategoryProducts, effectiveGroup, productSearch, sortOrder]);
 
-  // Auto-cocokkan produk saat SN / IMEI diketik atau discan (khusus kategori fisik)
+  // Auto-cocokkan produk saat SN discan/diketik (khusus kategori fisik)
   useEffect(() => {
     if (jenisForm !== 'penjualan' || !isBarcodeCategory) {
       if (selectedStokUnitId !== null) {
@@ -173,14 +271,10 @@ export function KasirClient({
       }
       return;
     }
-    if (!matchedStokByNomor) {
+    if (!matchedStokByNomor || matchedStokByNomor.status !== 'ready') {
       if (selectedStokUnitId !== null) {
         setSelectedStokUnitId(null);
       }
-      return;
-    }
-    if (matchedStokByNomor.status !== 'ready') {
-      setSelectedStokUnitId(null);
       return;
     }
     const targetProduk = produkList.find(
@@ -188,9 +282,6 @@ export function KasirClient({
     );
     if (!targetProduk) return;
 
-    if (!isLockedKategori && kategori !== targetProduk.kategori) {
-      setKategori(targetProduk.kategori);
-    }
     setActiveGroup(targetProduk.nama);
     setSelectedProdukId(targetProduk.id);
     setSelectedStokUnitId(matchedStokByNomor.id);
@@ -201,19 +292,21 @@ export function KasirClient({
         ? `${targetProduk.nama} ${targetProduk.varian}`
         : targetProduk.nama,
     );
+    setUserPickedModalWallet(false);
   }, [
     jenisForm,
     isBarcodeCategory,
     matchedStokByNomor,
     produkList,
-    isLockedKategori,
-    kategori,
     selectedStokUnitId,
   ]);
 
   // Reset pilihan produk jika daftar varian berubah dan produk tsb tidak ada lagi
   useEffect(() => {
-    if (matchedStokByNomor?.status === 'ready' && selectedProdukId === matchedStokByNomor.produk_id) {
+    if (
+      matchedStokByNomor?.status === 'ready' &&
+      selectedProdukId === matchedStokByNomor.produk_id
+    ) {
       return;
     }
     if (selectedProdukId && !visibleVariants.some((p) => p.id === selectedProdukId)) {
@@ -225,28 +318,32 @@ export function KasirClient({
     }
   }, [visibleVariants, selectedProdukId, matchedStokByNomor]);
 
-  // Auto-reset form & buka struk setelah berhasil simpan
+  const resetCurrentItemInputs = () => {
+    setNomor('');
+    setSelectedProdukId(null);
+    setSelectedStokUnitId(null);
+    setHarga('');
+    setModal('');
+    setKet('');
+    setProductSearch('');
+    setTrfNominal('');
+    setTrfAdmin('');
+    setTrfModalAdmin('');
+    setTrfPenerima('');
+    setTagihanNominal('');
+    setTagihanModal('');
+    setTagihanNama('');
+    setUserPickedModalWallet(false);
+  };
+
+  // Auto-reset form & buka struk setelah simpan langsung 1 item
   useEffect(() => {
     if (state.saved) {
       setReceipt(state.saved);
-      setNomor('');
-      setSelectedProdukId(null);
-      setSelectedStokUnitId(null);
-      setHarga('');
-      setModal('');
-      setKet('');
-      setProductSearch('');
-      setTrfNominal('');
-      setTrfAdmin('');
-      setTrfModalAdmin('');
-      setTrfPenerima('');
+      resetCurrentItemInputs();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.saved]);
-
-  const selectedProduk = useMemo(
-    () => produkList.find((p) => p.id === selectedProdukId) ?? null,
-    [produkList, selectedProdukId],
-  );
 
   const selectedProdukReadyUnits = useMemo(
     () => (selectedProduk ? readyStokByProduk.get(selectedProduk.id) ?? [] : []),
@@ -259,6 +356,7 @@ export function KasirClient({
     setHarga(String(p.harga_jual));
     setModal(String(p.modal));
     setKet(p.varian ? `${p.nama} ${p.varian}` : p.nama);
+    setUserPickedModalWallet(false);
   };
 
   const handlePickStokUnit = (unit: StokUnit, prod: Produk) => {
@@ -268,6 +366,7 @@ export function KasirClient({
     setHarga(String(unit.harga_jual_unit ?? prod.harga_jual));
     setModal(String(unit.modal_unit));
     setKet(prod.varian ? `${prod.nama} ${prod.varian}` : prod.nama);
+    setUserPickedModalWallet(false);
   };
 
   const handleTrfNominalChange = (rawVal: string) => {
@@ -283,6 +382,22 @@ export function KasirClient({
     }
   };
 
+  const handleSwitchKategori = (nextKat: string) => {
+    setKategori(nextKat);
+    setActiveGroup('');
+    setSelectedProdukId(null);
+    setSelectedStokUnitId(null);
+    setHarga('');
+    setModal('');
+    setKet('');
+    setUseDynamicBill(false);
+    setTagihanNominal('');
+    setTagihanModal('');
+    setTagihanNama('');
+    setUserPickedModalWallet(false);
+  };
+
+  // Perhitungan Transfer Bank
   const trfNominalNum = Math.max(0, Number(trfNominal) || 0);
   const trfAdminNum = Math.max(0, Number(trfAdmin) || 0);
   const trfModalAdminNum = Math.max(0, Number(trfModalAdmin) || 0);
@@ -301,6 +416,105 @@ export function KasirClient({
       ? `Transfer ${trfBankLabel}${trfPenerima.trim() ? ` - ${trfPenerima.trim()}` : ''} (${formatRupiah(trfNominalNum)})`
       : '';
 
+  // Perhitungan Tagihan PPOB Dinamis (BPJS, PDAM, PLN Pasca, dll.)
+  const tagihanNominalNum = Math.max(0, Number(tagihanNominal) || 0);
+  const tagihanAdminNum = Math.max(0, Number(tagihanAdmin) || 0);
+  const tagihanModalNum =
+    tagihanModal.trim() === ''
+      ? tagihanNominalNum
+      : Math.max(0, Number(tagihanModal) || 0);
+  const tagihanTotalHarga = tagihanNominalNum > 0 ? tagihanNominalNum + tagihanAdminNum : 0;
+  const tagihanKet =
+    tagihanNominalNum > 0
+      ? `${kategori}${tagihanNama.trim() ? ` - ${tagihanNama.trim()}` : ''} (${formatRupiah(tagihanNominalNum)})`
+      : '';
+
+  const needNomorButEmpty =
+    jenisForm === 'penjualan' &&
+    serviceConfig.requireTarget &&
+    !nomor.trim() &&
+    !selectedStokUnitId;
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => {
+      setNotice((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  // Tambahkan item saat ini ke Keranjang Nota
+  const handleAddToCart = (openCheckoutAfter = false) => {
+    let newItem: NotaCartItem | null = null;
+
+    if (isTransferBankMode) {
+      if (needNomorButEmpty) {
+        return showNotice(`Isi ${serviceConfig.label} terlebih dahulu.`);
+      }
+      if (trfNominalNum <= 0 || trfModalAdminNum > trfAdminNum) {
+        return showNotice('Periksa kembali nominal & biaya admin transfer.');
+      }
+      newItem = {
+        clientId: makeClientId(),
+        kategori,
+        ket: trfKet.slice(0, 80),
+        nomor: nomor.trim() || null,
+        harga: trfTotalHarga,
+        modal: trfTotalModal,
+        dompetModalId,
+        stokUnitId: null,
+      };
+    } else if (isTagihanMode) {
+      if (needNomorButEmpty) {
+        return showNotice(`Isi ${serviceConfig.label} terlebih dahulu.`);
+      }
+      if (tagihanNominalNum <= 0 || tagihanModalNum > tagihanTotalHarga) {
+        return showNotice('Periksa kembali nominal tagihan & modal.');
+      }
+      newItem = {
+        clientId: makeClientId(),
+        kategori,
+        ket: tagihanKet.slice(0, 80),
+        nomor: nomor.trim() || null,
+        harga: tagihanTotalHarga,
+        modal: tagihanModalNum,
+        dompetModalId,
+        stokUnitId: null,
+      };
+    } else if (selectedProduk) {
+      if (needNomorButEmpty) {
+        return showNotice(`Isi ${serviceConfig.label} terlebih dahulu.`);
+      }
+      const h = Number(harga) || selectedProduk.harga_jual;
+      const m = Number(modal) >= 0 ? Number(modal) : selectedProduk.modal;
+      if (
+        selectedStokUnitId &&
+        cart.some((it) => it.stokUnitId === selectedStokUnitId)
+      ) {
+        return showNotice('Stok SN tersebut sudah ada di dalam nota.');
+      }
+      newItem = {
+        clientId: makeClientId(),
+        kategori,
+        ket: (ket || (selectedProduk.varian ? `${selectedProduk.nama} ${selectedProduk.varian}` : selectedProduk.nama)).slice(0, 80),
+        nomor: nomor.trim() || null,
+        harga: h,
+        modal: m,
+        dompetModalId,
+        stokUnitId: selectedStokUnitId,
+      };
+    }
+
+    if (!newItem) return;
+
+    setCart((prev) => [...prev, newItem!]);
+    resetCurrentItemInputs();
+    if (openCheckoutAfter) {
+      setCheckoutOpen(true);
+    } else {
+      showNotice(`"${newItem.ket}" ditambahkan ke Nota (${cart.length + 1} item).`);
+    }
+  };
+
   const handleShareWa = () => {
     if (!receipt) return;
     const struk = loadStrukSettings(kiosNama);
@@ -317,17 +531,148 @@ export function KasirClient({
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
 
-  const needNomorButEmpty =
-    jenisForm === 'penjualan' && serviceConfig.requireTarget && !nomor.trim();
+  const renderWalletSelector = (mode: 'penjualan' | 'pengeluaran') => {
+    if (activeDompet.length === 0) return null;
+    return (
+      <div className="space-y-2 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3">
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <span className="text-[10px] font-extrabold uppercase tracking-wide text-slate-600">
+              {mode === 'pengeluaran' ? 'Ambil dari Dompet' : 'Sumber Modal (Dompet)'}
+            </span>
+            <Link
+              href="/dashboard/dompet"
+              className="text-[10px] font-bold text-[#0059AD] hover:underline"
+            >
+              Atur Dompet
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {activeDompet.map((d) => {
+              const active = dompetModalId === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => {
+                    setUserPickedModalWallet(true);
+                    setDompetModalId(d.id);
+                  }}
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition active:scale-95 ${
+                    active
+                      ? 'bg-[#0059AD] text-white shadow-xs'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {d.nama}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setUserPickedModalWallet(true);
+                setDompetModalId(null);
+              }}
+              className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                dompetModalId === null
+                  ? 'bg-slate-700 text-white'
+                  : 'border border-slate-200 bg-white text-slate-500'
+              }`}
+            >
+              {selectedStokUnitId ? 'Stok Fisik' : 'Tanpa Dompet'}
+            </button>
+          </div>
+        </div>
+
+        {mode === 'penjualan' && cart.length === 0 && (
+          <div className="border-t border-slate-200/70 pt-2">
+            <span className="mb-1 block text-[10px] font-extrabold uppercase tracking-wide text-slate-600">
+              Uang Masuk ke Dompet
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {activeDompet.map((d) => {
+                const active = dompetTerimaId === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDompetTerimaId(d.id)}
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {d.nama}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderSaleActionButtons = (
+    disabled: boolean,
+    directLabel: string,
+    totalPreview: number,
+  ) => (
+    <div className="grid grid-cols-3 gap-2">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => handleAddToCart(false)}
+        className="rounded-2xl border-2 border-[#0059AD] bg-white px-2 py-3 text-xs font-extrabold text-[#0059AD] transition hover:bg-[#EEF4FB] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+      >
+        + Nota
+      </button>
+
+      {cart.length > 0 ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => handleAddToCart(true)}
+          className="col-span-2 flex items-center justify-between rounded-2xl bg-[#0059AD] px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <span className="truncate pr-1">Masuk &amp; Bayar ({cart.length + 1})</span>
+          <span className="shrink-0 rounded-lg bg-[#FFC107] px-2 py-0.5 text-[11px] font-extrabold text-slate-900">
+            {formatRupiah(totalPreview)}
+          </span>
+        </button>
+      ) : (
+        <button
+          type="submit"
+          disabled={isPending || disabled}
+          className="col-span-2 flex items-center justify-between rounded-2xl bg-[#0059AD] px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <span className="flex items-center gap-1.5 truncate pr-1">
+            {isPending && (
+              <svg className="h-3.5 w-3.5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
+                <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
+              </svg>
+            )}
+            <span className="truncate">{isPending ? 'Menyimpan...' : directLabel}</span>
+          </span>
+          <span className="shrink-0 rounded-lg bg-[#FFC107] px-2 py-0.5 text-[11px] font-extrabold text-slate-900">
+            {formatRupiah(totalPreview)}
+          </span>
+        </button>
+      )}
+    </div>
+  );
 
   return (
-    <div className="pb-10">
+    <div className={cart.length > 0 ? 'pb-28' : 'pb-10'}>
       {/* Top Blue Header */}
       <div className="bg-gradient-to-br from-[#0059AD] via-[#004D97] to-[#003D7A] px-4 pb-16 pt-4 text-white md:rounded-3xl md:px-6 md:pt-5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <Link
             href="/dashboard"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
             aria-label="Kembali ke Beranda"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -335,20 +680,39 @@ export function KasirClient({
             </svg>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            {jenisForm === 'penjualan' && (
+              <button
+                type="button"
+                onClick={() => setHoldListOpen(true)}
+                className={`rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition active:scale-95 ${
+                  initialHoldBills.length > 0
+                    ? 'bg-[#FFC107] text-slate-900'
+                    : 'bg-white/15 text-white hover:bg-white/25'
+                }`}
+              >
+                Hold{initialHoldBills.length > 0 ? ` (${initialHoldBills.length})` : ''}
+              </button>
+            )}
+            <Link
+              href="/dashboard/dompet"
+              className="rounded-xl bg-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/25 active:scale-95"
+            >
+              Dompet
+            </Link>
             {jenisForm === 'penjualan' && SERIALIZED_CATEGORIES.has(kategori) && (
               <Link
                 href="/dashboard/stok-voucher"
-                className="rounded-xl bg-[#FFC107] px-3 py-1.5 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
+                className="rounded-xl bg-[#FFC107] px-2.5 py-1.5 text-[11px] font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
               >
                 Stok SN
               </Link>
             )}
             <Link
               href={isTransferBankMode ? '/dashboard/tarif-transfer' : '/dashboard/produk'}
-              className="rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25 active:scale-95"
+              className="rounded-xl bg-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/25 active:scale-95"
             >
-              {isTransferBankMode ? 'Atur Tarif' : 'Atur Produk'}
+              {isTransferBankMode ? 'Tarif' : 'Produk'}
             </Link>
           </div>
         </div>
@@ -374,7 +738,7 @@ export function KasirClient({
             </div>
             <p className="text-xs text-blue-100">
               {jenisForm === 'penjualan'
-                ? 'Catat transaksi tanpa ribet!'
+                ? 'Catat cepat 1 item atau gabung ke Nota (+ Nota / Hold Bill)'
                 : 'Catat biaya stok & operasional konter'}
             </p>
           </div>
@@ -383,9 +747,28 @@ export function KasirClient({
 
       {/* Floating Form */}
       <div className="mx-4 -mt-11 space-y-4 md:mx-0">
+        {notice && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800 shadow-sm"
+          >
+            <span>✓ {notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-sm font-bold text-emerald-700"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="jenis" value={jenisForm} />
           <input type="hidden" name="stok_unit_id" value={selectedStokUnitId ?? ''} />
+          <input type="hidden" name="dompet_modal_id" value={dompetModalId ?? ''} />
+          <input type="hidden" name="dompet_terima_id" value={dompetTerimaId ?? ''} />
+          <input type="hidden" name="nama_pelanggan" value={namaPelanggan} />
 
           <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
             {state.error && (
@@ -401,49 +784,42 @@ export function KasirClient({
               <span className="text-xs font-bold text-slate-800">
                 {jenisForm === 'penjualan' ? serviceConfig.label : 'Kategori Pengeluaran'}
               </span>
-              {!isLockedKategori && (
-                <div className="flex rounded-lg bg-[#F3F6FA] p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setJenisForm('penjualan');
-                      setKategori('Pulsa Reguler');
-                      setActiveGroup('');
-                      setSelectedProdukId(null);
-                      setSelectedStokUnitId(null);
-                      setHarga('');
-                      setModal('');
-                      setKet('');
-                    }}
-                    className={`rounded-md px-2.5 py-1 transition ${
-                      jenisForm === 'penjualan'
-                        ? 'bg-[#0059AD] text-white'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Penjualan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setJenisForm('pengeluaran');
-                      setKategori('Stok');
-                      setSelectedProdukId(null);
-                      setSelectedStokUnitId(null);
-                      setHarga('');
-                      setModal('');
-                      setKet('');
-                    }}
-                    className={`rounded-md px-2.5 py-1 transition ${
-                      jenisForm === 'pengeluaran'
-                        ? 'bg-[#0059AD] text-white'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Pengeluaran
-                  </button>
-                </div>
-              )}
+              <div className="flex rounded-lg bg-[#F3F6FA] p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJenisForm('penjualan');
+                    handleSwitchKategori(initialKategori || 'Pulsa Reguler');
+                  }}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    jenisForm === 'penjualan'
+                      ? 'bg-[#0059AD] text-white'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  Penjualan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJenisForm('pengeluaran');
+                    setKategori('Stok');
+                    setSelectedProdukId(null);
+                    setSelectedStokUnitId(null);
+                    setHarga('');
+                    setModal('');
+                    setKet('');
+                    setUserPickedModalWallet(false);
+                  }}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    jenisForm === 'pengeluaran'
+                      ? 'bg-[#0059AD] text-white'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  Pengeluaran
+                </button>
+              </div>
             </div>
 
             {jenisForm === 'penjualan' && (
@@ -530,30 +906,29 @@ export function KasirClient({
               </div>
             )}
 
+            {/* Dropdown Layanan selalu aktif agar 1 pelanggan bisa ganti layanan di tengah nota */}
             <div className="flex items-center gap-2">
-              {isLockedKategori ? (
-                <input type="hidden" name="kategori" value={kategori} />
-              ) : (
-                <select
-                  name="kategori"
-                  value={kategori}
-                  onChange={(e) => {
+              <select
+                name="kategori"
+                value={kategori}
+                onChange={(e) => {
+                  if (jenisForm === 'penjualan') {
+                    handleSwitchKategori(e.target.value);
+                  } else {
                     setKategori(e.target.value);
-                    setActiveGroup('');
-                    setSelectedProdukId(null);
-                  }}
-                  className="min-w-0 flex-1 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
-                >
-                  {(jenisForm === 'penjualan'
-                    ? LAYANAN_STANDAR.map((l) => l.nama)
-                    : KAT_PENGELUARAN
-                  ).map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-              )}
+                  }
+                }}
+                className="min-w-0 flex-1 rounded-xl bg-[#EEF4FB] px-3 py-2 text-xs font-bold text-[#0059AD] outline-none"
+              >
+                {(jenisForm === 'penjualan'
+                  ? LAYANAN_STANDAR.map((l) => l.nama)
+                  : KAT_PENGELUARAN
+                ).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
 
               <input
                 type="date"
@@ -564,32 +939,41 @@ export function KasirClient({
                 className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-[#0059AD]"
               />
             </div>
+
+            {jenisForm === 'penjualan' && !isTransferBankMode && !isTagihanDinamisCategory && (
+              <div className="mt-2 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setUseDynamicBill((v) => !v)}
+                  className="text-[11px] font-bold text-[#0059AD] hover:underline"
+                >
+                  {useDynamicBill ? '← Kembali ke Daftar Produk' : '+ Input Tagihan / Nominal Bebas'}
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Mode Transfer Bank (Hitung Otomatis dari Tarif Transfer Bank) */}
+          {/* Mode Transfer Bank */}
           {isTransferBankMode && (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70 space-y-4">
+              <div className="space-y-4 rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-extrabold text-slate-900">
-                      Transfer Bank
-                    </h2>
+                    <h2 className="text-sm font-extrabold text-slate-900">Transfer Bank</h2>
                     <p className="text-[11px] text-slate-500">
                       {usingDefaultTarif
-                        ? 'Memakai tarif standar · Simpan & ubah tarif di Pengaturan'
+                        ? 'Memakai tarif standar · Ubah di pengaturan Tarif'
                         : 'Tarif admin otomatis dihitung dari pengaturan kontermu'}
                     </p>
                   </div>
                   <Link
                     href="/dashboard/tarif-transfer"
-                    className="shrink-0 rounded-xl bg-[#EEF4FB] px-3 py-1.5 text-[11px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7] active:scale-95"
+                    className="shrink-0 rounded-xl bg-[#EEF4FB] px-3 py-1.5 text-[11px] font-extrabold text-[#0059AD]"
                   >
                     Atur Tarif
                   </Link>
                 </div>
 
-                {/* Bank Tujuan */}
                 <div>
                   <label className="mb-1.5 block text-[11px] font-bold text-slate-600">
                     Pilih Bank Tujuan
@@ -601,7 +985,10 @@ export function KasirClient({
                         <button
                           key={bank}
                           type="button"
-                          onClick={() => setTrfBank(bank)}
+                          onClick={() => {
+                            setTrfBank(bank);
+                            setUserPickedModalWallet(false);
+                          }}
                           className={`rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
                             active
                               ? 'bg-[#0059AD] text-white shadow-xs'
@@ -625,7 +1012,6 @@ export function KasirClient({
                   )}
                 </div>
 
-                {/* Nominal Transfer + Quick Chips */}
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-slate-600">
                     Nominal Transfer (Rp)
@@ -651,15 +1037,12 @@ export function KasirClient({
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
                       >
-                        {amt >= 1000000
-                          ? `${amt / 1000000} Jt`
-                          : `${amt / 1000} rb`}
+                        {amt >= 1000000 ? `${amt / 1000000} Jt` : `${amt / 1000} rb`}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {/* Tarif Admin & Modal Admin */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="mb-1 block text-[11px] font-bold text-slate-600">
@@ -697,7 +1080,6 @@ export function KasirClient({
                   </p>
                 )}
 
-                {/* Nama Penerima Opsional */}
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-slate-600">
                     Nama Pemilik Rekening (Opsional)
@@ -713,9 +1095,8 @@ export function KasirClient({
                 </div>
               </div>
 
-              {/* Konfirmasi Transfer Bank */}
               {trfNominalNum > 0 && (
-                <div className="rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm space-y-3">
+                <div className="space-y-3 rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
                   <input type="hidden" name="harga" value={trfTotalHarga} />
                   <input type="hidden" name="modal" value={trfTotalModal} />
                   <input type="hidden" name="ket" value={trfKet} />
@@ -737,9 +1118,7 @@ export function KasirClient({
                       <span className="font-bold text-slate-700">Laba Bersih</span>
                       <span
                         className={`font-extrabold ${
-                          trfTotalHarga >= trfTotalModal
-                            ? 'text-emerald-600'
-                            : 'text-rose-600'
+                          trfTotalHarga >= trfTotalModal ? 'text-emerald-600' : 'text-rose-600'
                         }`}
                       >
                         {formatRupiah(trfTotalHarga - trfTotalModal)}
@@ -747,9 +1126,11 @@ export function KasirClient({
                     </div>
                   </div>
 
+                  {renderWalletSelector('penjualan')}
+
                   {needNomorButEmpty && (
                     <p className="text-center text-xs font-semibold text-amber-700">
-                      Isi {serviceConfig.label} terlebih dahulu sebelum mencatat transaksi.
+                      Isi {serviceConfig.label} terlebih dahulu.
                     </p>
                   )}
 
@@ -759,96 +1140,232 @@ export function KasirClient({
                     </p>
                   )}
 
-                  <button
-                    type="submit"
-                    disabled={
-                      isPending ||
-                      needNomorButEmpty ||
-                      trfNominalNum <= 0 ||
-                      trfModalAdminNum > trfAdminNum
-                    }
-                    className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <span className="flex items-center gap-2">
-                      {isPending && (
-                        <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                          <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
-                          <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
-                        </svg>
-                      )}
-                      {isPending ? 'Menyimpan...' : `Catat Transfer ${trfBankLabel}`}
-                    </span>
-                    <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
-                      {formatRupiah(trfTotalHarga)}
-                    </span>
-                  </button>
+                  {renderSaleActionButtons(
+                    needNomorButEmpty || trfNominalNum <= 0 || trfModalAdminNum > trfAdminNum,
+                    `Catat Trf ${trfBankLabel}`,
+                    trfTotalHarga,
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Kalkulator Tagihan PPOB Dinamis (BPJS, PDAM, PLN Pasca, Telkom, dll.) */}
+          {isTagihanMode && (
+            <div className="space-y-4">
+              <div className="space-y-3.5 rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900">
+                    Kalkulator Tagihan {kategori}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Isi nominal tagihan asli &amp; biaya admin konter — tidak perlu simpan produk tetap.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Nominal Tagihan Asli (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min={100}
+                    required={isTagihanMode}
+                    value={tagihanNominal}
+                    onChange={(e) => {
+                      setTagihanNominal(e.target.value);
+                      if (tagihanModal === '' || tagihanModal === tagihanNominal) {
+                        setTagihanModal(e.target.value);
+                      }
+                    }}
+                    placeholder="Contoh: 150000"
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-base font-extrabold text-slate-900 outline-none focus:border-[#0059AD]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Biaya Admin Konter (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={tagihanAdmin}
+                      onChange={(e) => setTagihanAdmin(e.target.value)}
+                      placeholder="2500"
+                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-extrabold text-[#0059AD] outline-none focus:border-[#0059AD]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Modal Keluar Dompet (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={tagihanModal}
+                      onChange={(e) => setTagihanModal(e.target.value)}
+                      placeholder={tagihanNominal || 'Ikut nominal tagihan'}
+                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm font-bold text-slate-700 outline-none focus:border-[#0059AD]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_TAGIHAN_ADMIN.map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setTagihanAdmin(String(amt))}
+                      className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${
+                        tagihanAdminNum === amt
+                          ? 'bg-[#FFC107] text-slate-900'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Admin {amt.toLocaleString('id-ID')}
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Nama / Keterangan Tagihan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={tagihanNama}
+                    onChange={(e) => setTagihanNama(e.target.value)}
+                    placeholder="Contoh: Keluarga Pak Andi / Bulan Des"
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs outline-none focus:border-[#0059AD]"
+                  />
+                </div>
+              </div>
+
+              {tagihanNominalNum > 0 && (
+                <div className="space-y-3 rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
+                  <input type="hidden" name="harga" value={tagihanTotalHarga} />
+                  <input type="hidden" name="modal" value={tagihanModalNum} />
+                  <input type="hidden" name="ket" value={tagihanKet} />
+
+                  <div className="space-y-1.5 rounded-xl bg-[#F8FAFC] p-3 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Total Bayar Pelanggan</span>
+                      <span className="font-extrabold text-[#0059AD]">
+                        {formatRupiah(tagihanTotalHarga)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Modal Keluar</span>
+                      <span className="font-bold text-slate-700">
+                        {formatRupiah(tagihanModalNum)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t border-slate-200 pt-1.5">
+                      <span className="font-bold text-slate-700">Laba Bersih</span>
+                      <span
+                        className={`font-extrabold ${
+                          tagihanTotalHarga >= tagihanModalNum
+                            ? 'text-emerald-600'
+                            : 'text-rose-600'
+                        }`}
+                      >
+                        {formatRupiah(tagihanTotalHarga - tagihanModalNum)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {renderWalletSelector('penjualan')}
+
+                  {needNomorButEmpty && (
+                    <p className="text-center text-xs font-semibold text-amber-700">
+                      Isi {serviceConfig.label} terlebih dahulu.
+                    </p>
+                  )}
+
+                  {tagihanModalNum > tagihanTotalHarga && (
+                    <p className="text-center text-xs font-semibold text-rose-600">
+                      Modal tidak boleh lebih besar dari total bayar pelanggan.
+                    </p>
+                  )}
+
+                  {renderSaleActionButtons(
+                    needNomorButEmpty ||
+                      tagihanNominalNum <= 0 ||
+                      tagihanModalNum > tagihanTotalHarga,
+                    `Catat ${kategori}`,
+                    tagihanTotalHarga,
+                  )}
                 </div>
               )}
             </div>
           )}
 
           {/* Pill Tabs Nama Produk */}
-          {!isTransferBankMode && jenisForm === 'penjualan' && productGroups.length > 0 && !productSearch.trim() && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {productGroups.map((groupName) => {
-                const isActive = effectiveGroup === groupName;
-                return (
-                  <button
-                    key={groupName}
-                    type="button"
-                    onClick={() => {
-                      setActiveGroup(groupName);
-                      setSelectedProdukId(null);
-                    }}
-                    className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition active:scale-95 ${
-                      isActive
-                        ? 'bg-[#0059AD] text-white shadow-xs'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {groupName}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {!isTransferBankMode &&
+            !isTagihanMode &&
+            jenisForm === 'penjualan' &&
+            productGroups.length > 0 &&
+            !productSearch.trim() && (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {productGroups.map((groupName) => {
+                  const isActive = effectiveGroup === groupName;
+                  return (
+                    <button
+                      key={groupName}
+                      type="button"
+                      onClick={() => {
+                        setActiveGroup(groupName);
+                        setSelectedProdukId(null);
+                      }}
+                      className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition active:scale-95 ${
+                        isActive
+                          ? 'bg-[#0059AD] text-white shadow-xs'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {groupName}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
           {/* Search & Sort */}
-          {!isTransferBankMode && jenisForm === 'penjualan' && baseCategoryProducts.length > 0 && (
-            <div className="flex items-center gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2">
-                <svg
-                  className="h-4 w-4 shrink-0 text-slate-400"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-                <input
-                  type="search"
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                  placeholder="Cari produk atau nominal"
-                  className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
-                />
-              </div>
+          {!isTransferBankMode &&
+            !isTagihanMode &&
+            jenisForm === 'penjualan' &&
+            baseCategoryProducts.length > 0 && (
+              <div className="flex items-center gap-2">
+                <div className="flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2">
+                  <svg className="h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input
+                    type="search"
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Cari produk atau nominal"
+                    className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
+                  />
+                </div>
 
-              <select
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as 'termurah' | 'termahal')}
-                className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none"
-              >
-                <option value="termurah">Termurah</option>
-                <option value="termahal">Termahal</option>
-              </select>
-            </div>
-          )}
+                <select
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as 'termurah' | 'termahal')}
+                  className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none"
+                >
+                  <option value="termurah">Termurah</option>
+                  <option value="termahal">Termahal</option>
+                </select>
+              </div>
+            )}
 
           {/* List Kartu Varian */}
-          {!isTransferBankMode && jenisForm === 'penjualan' && (
+          {!isTransferBankMode && !isTagihanMode && jenisForm === 'penjualan' && (
             <div className="space-y-2.5">
               {visibleVariants.length > 0 ? (
                 visibleVariants.map((p) => {
@@ -914,105 +1431,100 @@ export function KasirClient({
                   </p>
                   <p className="mt-1 text-[11px] text-slate-400">
                     Tambahkan di{' '}
-                    <Link
-                      href="/dashboard/produk"
-                      className="font-semibold text-[#0059AD] underline"
-                    >
+                    <Link href="/dashboard/produk" className="font-semibold text-[#0059AD] underline">
                       Katalog Produk
                     </Link>{' '}
-                    terlebih dahulu.
+                    atau klik{' '}
+                    <button
+                      type="button"
+                      onClick={() => setUseDynamicBill(true)}
+                      className="font-semibold text-[#0059AD] underline"
+                    >
+                      Input Tagihan / Nominal Bebas
+                    </button>
+                    .
                   </p>
                 </div>
               )}
             </div>
           )}
 
-          {/* Konfirmasi Penjualan */}
-          {!isTransferBankMode && jenisForm === 'penjualan' && selectedProduk && (
-            <div className="space-y-3 rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
-              <input type="hidden" name="harga" value={harga} />
-              <input type="hidden" name="modal" value={modal} />
-              <input type="hidden" name="ket" value={ket} />
+          {/* Konfirmasi Penjualan Produk Varian */}
+          {!isTransferBankMode &&
+            !isTagihanMode &&
+            jenisForm === 'penjualan' &&
+            selectedProduk && (
+              <div className="space-y-3 rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
+                <input type="hidden" name="harga" value={harga} />
+                <input type="hidden" name="modal" value={modal} />
+                <input type="hidden" name="ket" value={ket} />
 
-              {selectedProdukReadyUnits.length > 0 && (
-                <div className="space-y-2 rounded-xl bg-[#F8FAFC] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-extrabold text-slate-700">
-                      Pilih SN / IMEI Fisik ({selectedProdukReadyUnits.length} siap jual)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setScannerOpen(true)}
-                      className="rounded-lg bg-[#EEF4FB] px-2.5 py-1 text-[10px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7]"
-                    >
-                      Scan SN
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedProdukReadyUnits.slice(0, 8).map((unit) => {
-                      const active = selectedStokUnitId === unit.id;
-                      return (
+                {selectedProdukReadyUnits.length > 0 && (
+                  <div className="space-y-2 rounded-xl bg-[#F8FAFC] p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-slate-700">
+                        Pilih SN / IMEI Fisik ({selectedProdukReadyUnits.length} siap jual)
+                      </span>
+                      {isBarcodeCategory && (
                         <button
-                          key={unit.id}
                           type="button"
-                          onClick={() => handlePickStokUnit(unit, selectedProduk)}
-                          className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold transition active:scale-95 ${
-                            active
-                              ? 'border-[#0059AD] bg-[#0059AD] text-white'
-                              : 'border-slate-200 bg-white text-slate-700 hover:border-[#0059AD]'
-                          }`}
+                          onClick={() => setScannerOpen(true)}
+                          className="rounded-lg bg-[#EEF4FB] px-2.5 py-1 text-[10px] font-extrabold text-[#0059AD]"
                         >
-                          {unit.kode_sn}
+                          Scan SN
                         </button>
-                      );
-                    })}
-                    {selectedProdukReadyUnits.length > 8 && (
-                      <Link
-                        href={`/dashboard/stok-voucher?produk=${selectedProduk.id}`}
-                        className="rounded-lg border border-dashed border-[#0059AD]/40 px-2.5 py-1 text-[10px] font-bold text-[#0059AD]"
-                      >
-                        +{selectedProdukReadyUnits.length - 8} lainnya
-                      </Link>
-                    )}
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedProdukReadyUnits.slice(0, 8).map((unit) => {
+                        const active = selectedStokUnitId === unit.id;
+                        return (
+                          <button
+                            key={unit.id}
+                            type="button"
+                            onClick={() => handlePickStokUnit(unit, selectedProduk)}
+                            className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold transition active:scale-95 ${
+                              active
+                                ? 'border-[#0059AD] bg-[#0059AD] text-white'
+                                : 'border-slate-200 bg-white text-slate-700 hover:border-[#0059AD]'
+                            }`}
+                          >
+                            {unit.kode_sn}
+                          </button>
+                        );
+                      })}
+                      {selectedProdukReadyUnits.length > 8 && (
+                        <Link
+                          href={`/dashboard/stok-voucher?produk=${selectedProduk.id}`}
+                          className="rounded-lg border border-dashed border-[#0059AD]/40 px-2.5 py-1 text-[10px] font-bold text-[#0059AD]"
+                        >
+                          +{selectedProdukReadyUnits.length - 8} lainnya
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {needNomorButEmpty && !selectedStokUnitId && (
-                <p className="text-center text-xs font-semibold text-amber-700">
-                  Isi {serviceConfig.label} terlebih dahulu sebelum mencatat transaksi.
-                </p>
-              )}
+                {renderWalletSelector('penjualan')}
 
-              <button
-                type="submit"
-                disabled={isPending || (needNomorButEmpty && !selectedStokUnitId)}
-                className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <span className="flex items-center gap-2 truncate pr-2">
-                  {isPending && (
-                    <svg className="h-4 w-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
-                      <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
-                    </svg>
-                  )}
-                  <span className="truncate">
-                    {isPending
-                      ? 'Menyimpan...'
-                      : `Catat: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`}
-                  </span>
-                </span>
-                <span className="shrink-0 rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
-                  {formatRupiah(Number(harga) || selectedProduk.harga_jual)}
-                </span>
-              </button>
-            </div>
-          )}
+                {needNomorButEmpty && (
+                  <p className="text-center text-xs font-semibold text-amber-700">
+                    Isi {serviceConfig.label} terlebih dahulu sebelum mencatat transaksi.
+                  </p>
+                )}
+
+                {renderSaleActionButtons(
+                  needNomorButEmpty,
+                  `Catat: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`,
+                  Number(harga) || selectedProduk.harga_jual,
+                )}
+              </div>
+            )}
 
           {/* Input Manual Khusus Pengeluaran */}
           {jenisForm === 'pengeluaran' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                     Nominal Pengeluaran (Rp)
@@ -1045,6 +1557,8 @@ export function KasirClient({
                 </div>
               </div>
 
+              {renderWalletSelector('pengeluaran')}
+
               <button
                 type="submit"
                 disabled={isPending || !harga}
@@ -1068,7 +1582,7 @@ export function KasirClient({
         </form>
       </div>
 
-      {/* Modal Struk Sukses Setelah Catat Transaksi */}
+      {/* Modal Struk Sukses 1-Item Langsung */}
       {receipt && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
@@ -1169,10 +1683,50 @@ export function KasirClient({
         </div>
       )}
 
+      {/* Keranjang Nota, Hold Bill & Struk Gabungan */}
+      <NotaCheckoutSheet
+        cart={cart}
+        onUpdateCartItemDompet={(clientId, newDompetId) =>
+          setCart((prev) =>
+            prev.map((it) =>
+              it.clientId === clientId ? { ...it, dompetModalId: newDompetId } : it,
+            ),
+          )
+        }
+        onRemoveCartItem={(clientId) =>
+          setCart((prev) => prev.filter((it) => it.clientId !== clientId))
+        }
+        onClearCart={() => {
+          setCart([]);
+          setActiveHoldBillId(null);
+          setNamaPelanggan('');
+        }}
+        dompetList={dompetList}
+        defaultDompetTerimaId={defaultDompetTerimaId}
+        holdBills={initialHoldBills}
+        activeHoldBillId={activeHoldBillId}
+        namaPelanggan={namaPelanggan}
+        onNamaPelangganChange={setNamaPelanggan}
+        tgl={tgl}
+        kiosNama={kiosNama}
+        checkoutOpen={checkoutOpen}
+        onSetCheckoutOpen={setCheckoutOpen}
+        holdListOpen={holdListOpen}
+        onSetHoldListOpen={setHoldListOpen}
+        onResumeHoldBill={(bill) => {
+          setCart(bill.items);
+          setNamaPelanggan(bill.nama_pelanggan);
+          setActiveHoldBillId(bill.id);
+          setHoldListOpen(false);
+          setCheckoutOpen(true);
+        }}
+        onHoldSaved={(msg) => showNotice(msg)}
+      />
+
       <BarcodeScannerModal
         open={scannerOpen}
-        title="Scan Barcode / IMEI"
-        subtitle="Arahkan kamera ke barcode voucher, kartu perdana, atau IMEI kotak"
+        title="Scan Barcode / SN"
+        subtitle="Arahkan kamera ke barcode voucher atau kartu perdana"
         onDetected={(code) => {
           setNomor(code);
         }}

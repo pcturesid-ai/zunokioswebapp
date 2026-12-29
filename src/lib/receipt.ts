@@ -76,3 +76,58 @@ export function buildWhatsAppReceiptText(params: {
   ];
   return lines.join('\n');
 }
+
+export interface CombinedReceiptItem {
+  kategori: string;
+  ket: string;
+  nomor?: string | null;
+  harga: number;
+}
+
+export function buildWhatsAppCombinedReceiptText(params: {
+  kiosNama: string;
+  alamat?: string;
+  footer?: string;
+  tgl: string;
+  kodeNota: string;
+  namaPelanggan?: string | null;
+  dompetTerimaNama?: string | null;
+  items: CombinedReceiptItem[];
+  totalHarga: number;
+  uangDiterima?: number | null;
+  kembalian?: number | null;
+}): string {
+  const itemLines = params.items.flatMap((item, idx) => {
+    const label = isSerialReceiptCategory(item.kategori, item.ket) ? 'SN/IMEI' : 'Tujuan';
+    const parts = [
+      `${idx + 1}. ${item.ket || item.kategori}`,
+      ...(item.nomor ? [`   ${label}: ${item.nomor}`] : []),
+      `   Rp ${item.harga.toLocaleString('id-ID')}`,
+    ];
+    return parts;
+  });
+
+  const lines = [
+    `*${params.kiosNama}*`,
+    ...(params.alamat ? [params.alamat] : []),
+    '========================',
+    `Nota    : ${params.kodeNota}`,
+    `Tanggal : ${params.tgl}`,
+    ...(params.namaPelanggan ? [`Pelanggan: ${params.namaPelanggan}`] : []),
+    '------------------------',
+    ...itemLines,
+    '------------------------',
+    `*TOTAL  : Rp ${params.totalHarga.toLocaleString('id-ID')}*`,
+    ...(params.dompetTerimaNama ? [`Bayar via: ${params.dompetTerimaNama}`] : []),
+    ...(params.uangDiterima != null && params.uangDiterima > 0
+      ? [
+          `Diterima: Rp ${params.uangDiterima.toLocaleString('id-ID')}`,
+          `Kembali : Rp ${(params.kembalian ?? Math.max(0, params.uangDiterima - params.totalHarga)).toLocaleString('id-ID')}`,
+        ]
+      : []),
+    `Status  : LUNAS (${params.items.length} item)`,
+    '========================',
+    params.footer || 'Terima kasih telah bertransaksi!',
+  ];
+  return lines.join('\n');
+}

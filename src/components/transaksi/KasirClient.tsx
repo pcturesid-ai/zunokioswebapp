@@ -78,6 +78,7 @@ export function KasirClient({
   const [state, formAction, isPending] = useActionState(createTransaksiAction, initialState);
 
   const isTransferBankMode = jenisForm === 'penjualan' && kategori === 'Trf Bank';
+  const isBarcodeCategory = SERIALIZED_CATEGORIES.has(kategori);
   const usingDefaultTarif = tarifTransferList.length === 0;
   const effectiveTarifTiers = usingDefaultTarif
     ? DEFAULT_TARIF_TRANSFER
@@ -106,10 +107,11 @@ export function KasirClient({
   }, [stokUnits]);
 
   const matchedStokByNomor = useMemo(() => {
+    if (!isBarcodeCategory) return null;
     const key = nomor.trim().toLowerCase();
     if (!key) return null;
     return stokByCodeMap.get(key) ?? null;
-  }, [nomor, stokByCodeMap]);
+  }, [isBarcodeCategory, nomor, stokByCodeMap]);
 
   const detectedOperators = useMemo(() => {
     if (jenisForm !== 'penjualan' || !serviceConfig.detectOperator) return [];
@@ -163,9 +165,14 @@ export function KasirClient({
     );
   }, [jenisForm, baseCategoryProducts, effectiveGroup, productSearch, sortOrder]);
 
-  // Auto-cocokkan produk saat SN / IMEI diketik atau discan
+  // Auto-cocokkan produk saat SN / IMEI diketik atau discan (khusus kategori fisik)
   useEffect(() => {
-    if (jenisForm !== 'penjualan') return;
+    if (jenisForm !== 'penjualan' || !isBarcodeCategory) {
+      if (selectedStokUnitId !== null) {
+        setSelectedStokUnitId(null);
+      }
+      return;
+    }
     if (!matchedStokByNomor) {
       if (selectedStokUnitId !== null) {
         setSelectedStokUnitId(null);
@@ -196,6 +203,7 @@ export function KasirClient({
     );
   }, [
     jenisForm,
+    isBarcodeCategory,
     matchedStokByNomor,
     produkList,
     isLockedKategori,
@@ -478,19 +486,21 @@ export function KasirClient({
                       ×
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setScannerOpen(true)}
-                    title="Scan Barcode / SN / IMEI"
-                    aria-label="Scan Barcode atau IMEI"
-                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[#EEF4FB] px-2.5 text-[11px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7] active:scale-95"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                      <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" />
-                      <path d="M7 9v6M10 9v6M14 9v6M17 9v6" />
-                    </svg>
-                    <span>Scan</span>
-                  </button>
+                  {isBarcodeCategory && (
+                    <button
+                      type="button"
+                      onClick={() => setScannerOpen(true)}
+                      title="Scan Barcode / SN"
+                      aria-label="Scan Barcode"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[#EEF4FB] px-2.5 text-[11px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7] active:scale-95"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                        <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" />
+                        <path d="M7 9v6M10 9v6M14 9v6M17 9v6" />
+                      </svg>
+                      <span>Scan</span>
+                    </button>
+                  )}
                 </div>
 
                 {matchedStokByNomor && matchedStokByNomor.status === 'ready' && (

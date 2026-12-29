@@ -6,6 +6,7 @@ import type { Produk } from '@/modules/produk/types';
 import { createTransaksiAction, type ActionResult } from '@/modules/transaksi/actions';
 import {
   LAYANAN_STANDAR,
+  SERIALIZED_CATEGORIES,
   getLayananIcon,
   getServiceInputConfig,
   isSerialReceiptCategory,
@@ -326,12 +327,22 @@ export function KasirClient({
             </svg>
           </Link>
 
-          <Link
-            href={isTransferBankMode ? '/dashboard/tarif-transfer' : '/dashboard/produk'}
-            className="rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25 active:scale-95"
-          >
-            {isTransferBankMode ? 'Atur Tarif' : 'Atur Produk'}
-          </Link>
+          <div className="flex items-center gap-2">
+            {jenisForm === 'penjualan' && SERIALIZED_CATEGORIES.has(kategori) && (
+              <Link
+                href="/dashboard/stok-voucher"
+                className="rounded-xl bg-[#FFC107] px-3 py-1.5 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
+              >
+                Stok SN
+              </Link>
+            )}
+            <Link
+              href={isTransferBankMode ? '/dashboard/tarif-transfer' : '/dashboard/produk'}
+              className="rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25 active:scale-95"
+            >
+              {isTransferBankMode ? 'Atur Tarif' : 'Atur Produk'}
+            </Link>
+          </div>
         </div>
 
         <div className="mt-4 flex items-center gap-3">

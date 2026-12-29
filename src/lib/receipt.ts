@@ -1,3 +1,5 @@
+import { isSerialReceiptCategory } from '@/modules/layanan/constants';
+
 export interface StrukSettings {
   headerName: string;
   alamat: string;
@@ -56,6 +58,9 @@ export function buildWhatsAppReceiptText(params: {
   nomor?: string | null;
   harga: number;
 }): string {
+  const targetLabel = isSerialReceiptCategory(params.kategori, params.produk)
+    ? 'SN/IMEI '
+    : 'Tujuan  ';
   const lines = [
     `*${params.kiosNama}*`,
     ...(params.alamat ? [params.alamat] : []),
@@ -63,7 +68,7 @@ export function buildWhatsAppReceiptText(params: {
     `Tanggal : ${params.tgl}`,
     `Layanan : ${params.kategori}`,
     `Produk  : ${params.produk}`,
-    ...(params.nomor ? [`Tujuan  : ${params.nomor}`] : []),
+    ...(params.nomor ? [`${targetLabel}: ${params.nomor}`] : []),
     `Total   : Rp ${params.harga.toLocaleString('id-ID')}`,
     `Status  : LUNAS`,
     '------------------------',

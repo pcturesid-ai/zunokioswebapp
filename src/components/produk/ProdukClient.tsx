@@ -12,7 +12,11 @@ import {
 } from '@/modules/produk/actions';
 import { PRODUK_STANDAR } from '@/modules/produk/defaults';
 import type { ActionResult } from '@/modules/transaksi/actions';
-import { LAYANAN_STANDAR, getLayananIcon } from '@/modules/layanan/constants';
+import {
+  LAYANAN_STANDAR,
+  SERIALIZED_CATEGORIES,
+  getLayananIcon,
+} from '@/modules/layanan/constants';
 import { OPERATOR_STANDAR_SERPUL } from '@/modules/layanan/operatorDetect';
 import { formatRupiah } from '@/lib/format';
 
@@ -20,6 +24,7 @@ interface ProdukClientProps {
   initialData: Produk[];
   customLayanan?: string[];
   customOperators?: string[];
+  stokSummary?: Record<number, { ready: number; blank: number }>;
 }
 
 interface VariantDraft {
@@ -36,6 +41,7 @@ export function ProdukClient({
   initialData,
   customLayanan = [],
   customOperators = [],
+  stokSummary = {},
 }: ProdukClientProps) {
   const [showForm, setShowForm] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -212,22 +218,30 @@ export function ProdukClient({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (!showForm) {
-                setNamaProduk('');
-                setDrafts([
-                  { key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' },
-                ]);
-                setNotice(null);
-              }
-              setShowForm((v) => !v);
-            }}
-            className="rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
-          >
-            {showForm ? 'Tutup' : '+ Produk Baru'}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/dashboard/stok-voucher"
+              className="rounded-xl bg-white/15 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/25 active:scale-95"
+            >
+              Stok SN
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                if (!showForm) {
+                  setNamaProduk('');
+                  setDrafts([
+                    { key: Date.now(), varian: '', modal: '', harga_jual: '', kode_produk: '' },
+                  ]);
+                  setNotice(null);
+                }
+                setShowForm((v) => !v);
+              }}
+              className="rounded-xl bg-[#FFC107] px-3.5 py-2 text-xs font-extrabold text-slate-900 shadow-xs transition hover:brightness-95 active:scale-95"
+            >
+              {showForm ? 'Tutup' : '+ Produk Baru'}
+            </button>
+          </div>
         </div>
 
         {/* Category Pills */}
@@ -739,81 +753,112 @@ export function ProdukClient({
                                 </div>
                               </div>
                             </form>
-                          ) : (
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="text-sm font-bold text-slate-900">
-                                  {p.varian ? p.varian : p.nama}
-                                </p>
-                                <p className="text-[11px] text-slate-400">
-                                  Modal {formatRupiah(p.modal)} ·{' '}
-                                  <span className="font-semibold text-emerald-600">
-                                    Laba {formatRupiah(p.harga_jual - p.modal)}
-                                  </span>
-                                  {p.kode_produk ? ` · ${p.kode_produk}` : ''}
-                                </p>
-                              </div>
+                          ) : (() => {
+                            const st = stokSummary[p.id];
+                            const hasStok = Boolean(st && (st.ready > 0 || st.blank > 0));
+                            const isSerialCat = SERIALIZED_CATEGORIES.has(p.kategori);
+                            return (
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="text-sm font-bold text-slate-900">
+                                      {p.varian ? p.varian : p.nama}
+                                    </p>
+                                    {st && st.ready > 0 && (
+                                      <Link
+                                        href={`/dashboard/stok-voucher?produk=${p.id}&status=ready`}
+                                        className="rounded-full bg-[#EEF4FB] px-2 py-0.5 text-[10px] font-extrabold text-[#0059AD]"
+                                      >
+                                        {st.ready} Siap
+                                      </Link>
+                                    )}
+                                    {st && st.blank > 0 && (
+                                      <Link
+                                        href={`/dashboard/stok-voucher?produk=${p.id}&status=blank`}
+                                        className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800"
+                                      >
+                                        {st.blank} Blank
+                                      </Link>
+                                    )}
+                                  </div>
+                                  <p className="text-[11px] text-slate-400">
+                                    Modal {formatRupiah(p.modal)} ·{' '}
+                                    <span className="font-semibold text-emerald-600">
+                                      Laba {formatRupiah(p.harga_jual - p.modal)}
+                                    </span>
+                                    {p.kode_produk ? ` · ${p.kode_produk}` : ''}
+                                  </p>
+                                </div>
 
-                              <div className="flex shrink-0 items-center gap-2">
-                                <span className="text-sm font-extrabold tabular-nums text-[#0059AD]">
-                                  {formatRupiah(p.harga_jual)}
-                                </span>
-                                <form action={toggleProdukAktifAction.bind(null, p.id, p.aktif)}>
-                                  <button
-                                    type="submit"
-                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                      p.aktif
-                                        ? 'bg-emerald-50 text-emerald-700'
-                                        : 'bg-slate-100 text-slate-500'
-                                    }`}
-                                  >
-                                    {p.aktif ? 'Aktif' : 'Off'}
-                                  </button>
-                                </form>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingId(p.id);
-                                    setConfirmDeleteId(null);
-                                  }}
-                                  className="text-xs font-semibold text-slate-500 hover:text-[#0059AD]"
-                                >
-                                  Edit
-                                </button>
-                                {!isConfirmDel ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteId(p.id)}
-                                    className="text-xs font-semibold text-rose-500 hover:underline"
-                                  >
-                                    Hapus
-                                  </button>
-                                ) : (
-                                  <form
-                                    action={async () => {
-                                      await deleteProdukAction(p.id);
-                                      setConfirmDeleteId(null);
-                                    }}
-                                    className="flex items-center gap-1"
-                                  >
+                                <div className="flex shrink-0 items-center gap-2">
+                                  <span className="text-sm font-extrabold tabular-nums text-[#0059AD]">
+                                    {formatRupiah(p.harga_jual)}
+                                  </span>
+                                  {(isSerialCat || hasStok) && (
+                                    <Link
+                                      href={`/dashboard/stok-voucher?produk=${p.id}`}
+                                      className="rounded-full bg-[#EEF4FB] px-2 py-0.5 text-[10px] font-extrabold text-[#0059AD] hover:bg-[#dce8f7]"
+                                    >
+                                      + SN
+                                    </Link>
+                                  )}
+                                  <form action={toggleProdukAktifAction.bind(null, p.id, p.aktif)}>
                                     <button
                                       type="submit"
-                                      className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                        p.aktif
+                                          ? 'bg-emerald-50 text-emerald-700'
+                                          : 'bg-slate-100 text-slate-500'
+                                      }`}
                                     >
-                                      Ya
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteId(null)}
-                                      className="text-[10px] font-semibold text-slate-500"
-                                    >
-                                      Batal
+                                      {p.aktif ? 'Aktif' : 'Off'}
                                     </button>
                                   </form>
-                                )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingId(p.id);
+                                      setConfirmDeleteId(null);
+                                    }}
+                                    className="text-xs font-semibold text-slate-500 hover:text-[#0059AD]"
+                                  >
+                                    Edit
+                                  </button>
+                                  {!isConfirmDel ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(p.id)}
+                                      className="text-xs font-semibold text-rose-500 hover:underline"
+                                    >
+                                      Hapus
+                                    </button>
+                                  ) : (
+                                    <form
+                                      action={async () => {
+                                        await deleteProdukAction(p.id);
+                                        setConfirmDeleteId(null);
+                                      }}
+                                      className="flex items-center gap-1"
+                                    >
+                                      <button
+                                        type="submit"
+                                        className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                                      >
+                                        Ya
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteId(null)}
+                                        className="text-[10px] font-semibold text-slate-500"
+                                      >
+                                        Batal
+                                      </button>
+                                    </form>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            );
+                          })()}
                         </div>
                       );
                     })}

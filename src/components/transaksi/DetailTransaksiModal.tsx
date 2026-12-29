@@ -5,6 +5,7 @@ import type { Transaksi } from '@/modules/transaksi/types';
 import { deleteTransaksiAction } from '@/modules/transaksi/actions';
 import { formatRupiah, formatTanggalWaktuWib } from '@/lib/format';
 import { buildWhatsAppReceiptText, loadStrukSettings } from '@/lib/receipt';
+import { isSerialReceiptCategory } from '@/modules/layanan/constants';
 
 interface DetailTransaksiModalProps {
   item: Transaksi;
@@ -23,13 +24,16 @@ export function DetailTransaksiModal({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const isPenjualan = item.jenis === 'penjualan';
+  const isSerialItem = isSerialReceiptCategory(item.kategori, item.ket);
   const displayRef = item.nomor?.trim()
     ? item.nomor.trim()
     : `ZUNO-${String(item.id).padStart(6, '0')}`;
   const refLabel = item.nomor?.trim()
-    ? item.kategori.toLowerCase().includes('token')
-      ? 'No. Meter / Tujuan'
-      : 'Serial / Nomor Tujuan'
+    ? isSerialItem
+      ? 'SN / Barcode / IMEI'
+      : item.kategori.toLowerCase().includes('token')
+        ? 'No. Meter / Tujuan'
+        : 'Serial / Nomor Tujuan'
     : 'ID Referensi';
 
   const tanggalWib = formatTanggalWaktuWib(item.created_at, item.tgl);

@@ -71,16 +71,63 @@ const PHONE_SERVICES = new Set([
   'Aktivasi Kartu Perdana',
 ]);
 
+export const SERIALIZED_CATEGORIES = new Set([
+  'Voucher Gosok',
+  'Aktivasi Voucher',
+  'Aktivasi Kartu Perdana',
+]);
+
+export function isSerialReceiptCategory(kategori: string, ket?: string | null): boolean {
+  if (SERIALIZED_CATEGORIES.has(kategori)) return true;
+  const text = `${kategori} ${ket ?? ''}`.toLowerCase();
+  return (
+    text.includes('imei') ||
+    text.includes('voucher') ||
+    text.includes('perdana')
+  );
+}
+
 export interface ServiceInputConfig {
   label: string;
   placeholder: string;
   inputType: 'tel' | 'text';
   detectOperator: boolean;
   requireTarget: boolean;
+  supportsBarcode?: boolean;
 }
 
 export function getServiceInputConfig(kategori: string): ServiceInputConfig {
   const requireTarget = LAYANAN_PERLU_NOMOR.has(kategori);
+  if (kategori === 'Voucher Gosok') {
+    return {
+      label: 'SN / Barcode Voucher (Opsional / Scan)',
+      placeholder: 'Scan barcode atau ketik SN voucher',
+      inputType: 'text',
+      detectOperator: false,
+      requireTarget: false,
+      supportsBarcode: true,
+    };
+  }
+  if (kategori === 'Aktivasi Voucher') {
+    return {
+      label: 'SN / Barcode Voucher',
+      placeholder: 'Scan barcode atau ketik SN voucher',
+      inputType: 'text',
+      detectOperator: false,
+      requireTarget: true,
+      supportsBarcode: true,
+    };
+  }
+  if (kategori === 'Aktivasi Kartu Perdana') {
+    return {
+      label: 'No. Perdana / SN Kartu',
+      placeholder: 'Scan barcode atau ketik nomor perdana',
+      inputType: 'text',
+      detectOperator: true,
+      requireTarget: true,
+      supportsBarcode: true,
+    };
+  }
   if (PHONE_SERVICES.has(kategori)) {
     return {
       label: 'Nomor HP',

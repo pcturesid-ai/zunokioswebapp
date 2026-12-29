@@ -32,6 +32,13 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
           <path d="M8 8h8M8 12h8M8 16h5" />
         </svg>
       );
+    case 'barcode':
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" />
+          <path d="M7 9v6M10 9v6M14 9v6M17 9v6" />
+        </svg>
+      );
     case 'rekap':
       return (
         <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
@@ -62,6 +69,7 @@ function MiniSpinner() {
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Beranda', sidebarLabel: 'Beranda', icon: 'home' },
+  { href: '/dashboard/stok-voucher', label: 'Stok SN', sidebarLabel: 'Stok Voucher & IMEI', icon: 'barcode' },
   { href: '/dashboard/transaksi', label: 'Riwayat', sidebarLabel: 'Riwayat Transaksi', icon: 'transaksi' },
   { href: '/dashboard/rekap', label: 'Rekap', sidebarLabel: 'Rekap', icon: 'rekap' },
   { href: '/dashboard/billing', label: 'Akun', sidebarLabel: 'Akun', icon: 'billing' },

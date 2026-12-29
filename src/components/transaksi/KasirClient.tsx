@@ -8,9 +8,11 @@ import {
   LAYANAN_STANDAR,
   getLayananIcon,
   getServiceInputConfig,
+  isSerialReceiptCategory,
 } from '@/modules/layanan/constants';
 import { detectOperatorsFromPhone } from '@/modules/layanan/operatorDetect';
 import type { OperatorItem } from '@/modules/layanan/queries';
+import type { StokUnit } from '@/modules/stok/types';
 import {
   BANK_TUJUAN_STANDAR,
   DEFAULT_TARIF_TRANSFER,
@@ -19,14 +21,17 @@ import {
 } from '@/modules/transfer/defaults';
 import { formatRupiah, todayIso } from '@/lib/format';
 import { buildWhatsAppReceiptText, loadStrukSettings } from '@/lib/receipt';
+import { BarcodeScannerModal } from '@/components/ui/BarcodeScannerModal';
 
 interface KasirClientProps {
   produkList: Produk[];
   operators: OperatorItem[];
   tarifTransferList?: TarifTransferBank[];
+  stokUnits?: StokUnit[];
   kiosNama?: string | null;
   initialKategori?: string;
   initialJenis?: 'penjualan' | 'pengeluaran';
+  initialNomor?: string;
 }
 
 const initialState: ActionResult = {};
@@ -37,9 +42,11 @@ export function KasirClient({
   produkList,
   operators,
   tarifTransferList = [],
+  stokUnits = [],
   kiosNama,
   initialKategori,
   initialJenis = 'penjualan',
+  initialNomor = '',
 }: KasirClientProps) {
   const isLockedKategori = Boolean(initialKategori);
   const [jenisForm, setJenisForm] = useState<'penjualan' | 'pengeluaran'>(initialJenis);
@@ -47,11 +54,13 @@ export function KasirClient({
     initialKategori || (initialJenis === 'pengeluaran' ? 'Stok' : 'Pulsa Reguler'),
   );
   const [tgl, setTgl] = useState(() => todayIso());
-  const [nomor, setNomor] = useState('');
+  const [nomor, setNomor] = useState(initialNomor);
   const [activeGroup, setActiveGroup] = useState<string>('');
   const [productSearch, setProductSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'termurah' | 'termahal'>('termurah');
   const [selectedProdukId, setSelectedProdukId] = useState<number | null>(null);
+  const [selectedStokUnitId, setSelectedStokUnitId] = useState<number | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [harga, setHarga] = useState('');
   const [modal, setModal] = useState('');
   const [ket, setKet] = useState('');
@@ -74,6 +83,32 @@ export function KasirClient({
     : tarifTransferList;
 
   const serviceConfig = useMemo(() => getServiceInputConfig(kategori), [kategori]);
+
+  // Peta SN/IMEI untuk pencocokan cepat saat scan barcode / ketik manual
+  const stokByCodeMap = useMemo(() => {
+    const map = new Map<string, StokUnit>();
+    for (const unit of stokUnits) {
+      map.set(unit.kode_sn.trim().toLowerCase(), unit);
+    }
+    return map;
+  }, [stokUnits]);
+
+  const readyStokByProduk = useMemo(() => {
+    const map = new Map<number, StokUnit[]>();
+    for (const unit of stokUnits) {
+      if (unit.status !== 'ready') continue;
+      const list = map.get(unit.produk_id) ?? [];
+      list.push(unit);
+      map.set(unit.produk_id, list);
+    }
+    return map;
+  }, [stokUnits]);
+
+  const matchedStokByNomor = useMemo(() => {
+    const key = nomor.trim().toLowerCase();
+    if (!key) return null;
+    return stokByCodeMap.get(key) ?? null;
+  }, [nomor, stokByCodeMap]);
 
   const detectedOperators = useMemo(() => {
     if (jenisForm !== 'penjualan' || !serviceConfig.detectOperator) return [];
@@ -127,15 +162,59 @@ export function KasirClient({
     );
   }, [jenisForm, baseCategoryProducts, effectiveGroup, productSearch, sortOrder]);
 
+  // Auto-cocokkan produk saat SN / IMEI diketik atau discan
+  useEffect(() => {
+    if (jenisForm !== 'penjualan') return;
+    if (!matchedStokByNomor) {
+      if (selectedStokUnitId !== null) {
+        setSelectedStokUnitId(null);
+      }
+      return;
+    }
+    if (matchedStokByNomor.status !== 'ready') {
+      setSelectedStokUnitId(null);
+      return;
+    }
+    const targetProduk = produkList.find(
+      (p) => p.id === matchedStokByNomor.produk_id,
+    );
+    if (!targetProduk) return;
+
+    if (!isLockedKategori && kategori !== targetProduk.kategori) {
+      setKategori(targetProduk.kategori);
+    }
+    setActiveGroup(targetProduk.nama);
+    setSelectedProdukId(targetProduk.id);
+    setSelectedStokUnitId(matchedStokByNomor.id);
+    setHarga(String(matchedStokByNomor.harga_jual_unit ?? targetProduk.harga_jual));
+    setModal(String(matchedStokByNomor.modal_unit));
+    setKet(
+      targetProduk.varian
+        ? `${targetProduk.nama} ${targetProduk.varian}`
+        : targetProduk.nama,
+    );
+  }, [
+    jenisForm,
+    matchedStokByNomor,
+    produkList,
+    isLockedKategori,
+    kategori,
+    selectedStokUnitId,
+  ]);
+
   // Reset pilihan produk jika daftar varian berubah dan produk tsb tidak ada lagi
   useEffect(() => {
+    if (matchedStokByNomor?.status === 'ready' && selectedProdukId === matchedStokByNomor.produk_id) {
+      return;
+    }
     if (selectedProdukId && !visibleVariants.some((p) => p.id === selectedProdukId)) {
       setSelectedProdukId(null);
+      setSelectedStokUnitId(null);
       setHarga('');
       setModal('');
       setKet('');
     }
-  }, [visibleVariants, selectedProdukId]);
+  }, [visibleVariants, selectedProdukId, matchedStokByNomor]);
 
   // Auto-reset form & buka struk setelah berhasil simpan
   useEffect(() => {
@@ -143,6 +222,7 @@ export function KasirClient({
       setReceipt(state.saved);
       setNomor('');
       setSelectedProdukId(null);
+      setSelectedStokUnitId(null);
       setHarga('');
       setModal('');
       setKet('');
@@ -159,11 +239,26 @@ export function KasirClient({
     [produkList, selectedProdukId],
   );
 
+  const selectedProdukReadyUnits = useMemo(
+    () => (selectedProduk ? readyStokByProduk.get(selectedProduk.id) ?? [] : []),
+    [selectedProduk, readyStokByProduk],
+  );
+
   const handleSelectVarian = (p: Produk) => {
     setSelectedProdukId(p.id);
+    setSelectedStokUnitId(null);
     setHarga(String(p.harga_jual));
     setModal(String(p.modal));
     setKet(p.varian ? `${p.nama} ${p.varian}` : p.nama);
+  };
+
+  const handlePickStokUnit = (unit: StokUnit, prod: Produk) => {
+    setNomor(unit.kode_sn);
+    setSelectedProdukId(prod.id);
+    setSelectedStokUnitId(unit.id);
+    setHarga(String(unit.harga_jual_unit ?? prod.harga_jual));
+    setModal(String(unit.modal_unit));
+    setKet(prod.varian ? `${prod.nama} ${prod.varian}` : prod.nama);
   };
 
   const handleTrfNominalChange = (rawVal: string) => {
@@ -271,6 +366,7 @@ export function KasirClient({
       <div className="mx-4 -mt-11 space-y-4 md:mx-0">
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="jenis" value={jenisForm} />
+          <input type="hidden" name="stok_unit_id" value={selectedStokUnitId ?? ''} />
 
           <div className="rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
             {state.error && (
@@ -295,6 +391,7 @@ export function KasirClient({
                       setKategori('Pulsa Reguler');
                       setActiveGroup('');
                       setSelectedProdukId(null);
+                      setSelectedStokUnitId(null);
                       setHarga('');
                       setModal('');
                       setKet('');
@@ -313,6 +410,7 @@ export function KasirClient({
                       setJenisForm('pengeluaran');
                       setKategori('Stok');
                       setSelectedProdukId(null);
+                      setSelectedStokUnitId(null);
                       setHarga('');
                       setModal('');
                       setKet('');
@@ -330,39 +428,83 @@ export function KasirClient({
             </div>
 
             {jenisForm === 'penjualan' && (
-              <div className="mb-3 flex items-center gap-2.5 rounded-2xl border-2 border-[#0059AD] bg-white px-3.5 py-2.5">
-                <svg
-                  className="h-5 w-5 shrink-0 text-slate-400"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="9" cy="6" r="1" />
-                  <circle cx="15" cy="6" r="1" />
-                  <circle cx="9" cy="12" r="1" />
-                  <circle cx="15" cy="12" r="1" />
-                  <circle cx="9" cy="18" r="1" />
-                  <circle cx="15" cy="18" r="1" />
-                </svg>
-                <input
-                  type={serviceConfig.inputType}
-                  name="nomor"
-                  maxLength={30}
-                  required={serviceConfig.requireTarget}
-                  value={nomor}
-                  onChange={(e) => setNomor(e.target.value)}
-                  placeholder={serviceConfig.placeholder}
-                  className="w-full bg-transparent text-base font-bold tracking-wide text-slate-900 outline-none placeholder:text-sm placeholder:font-normal placeholder:text-slate-400"
-                />
-                {nomor && (
+              <div className="mb-3 space-y-2">
+                <div className="flex items-center gap-2 rounded-2xl border-2 border-[#0059AD] bg-white px-3 py-2.5">
+                  <svg
+                    className="h-5 w-5 shrink-0 text-slate-400"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <circle cx="9" cy="6" r="1" />
+                    <circle cx="15" cy="6" r="1" />
+                    <circle cx="9" cy="12" r="1" />
+                    <circle cx="15" cy="12" r="1" />
+                    <circle cx="9" cy="18" r="1" />
+                    <circle cx="15" cy="18" r="1" />
+                  </svg>
+                  <input
+                    type={serviceConfig.inputType}
+                    name="nomor"
+                    maxLength={60}
+                    required={serviceConfig.requireTarget && !selectedStokUnitId}
+                    value={nomor}
+                    onChange={(e) => setNomor(e.target.value)}
+                    placeholder={serviceConfig.placeholder}
+                    className="min-w-0 flex-1 bg-transparent text-base font-bold tracking-wide text-slate-900 outline-none placeholder:text-sm placeholder:font-normal placeholder:text-slate-400"
+                  />
+                  {nomor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNomor('');
+                        setSelectedStokUnitId(null);
+                      }}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs text-slate-500 hover:bg-slate-100"
+                      aria-label="Hapus nomor"
+                    >
+                      ×
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setNomor('')}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs text-slate-500 hover:bg-slate-100"
+                    onClick={() => setScannerOpen(true)}
+                    title="Scan Barcode / SN / IMEI"
+                    aria-label="Scan Barcode atau IMEI"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[#EEF4FB] px-2.5 text-[11px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7] active:scale-95"
                   >
-                    ×
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                      <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" />
+                      <path d="M7 9v6M10 9v6M14 9v6M17 9v6" />
+                    </svg>
+                    <span>Scan</span>
                   </button>
+                </div>
+
+                {matchedStokByNomor && matchedStokByNomor.status === 'ready' && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800">
+                    <span className="truncate">
+                      ✓ Stok SN/IMEI cocok:{' '}
+                      {matchedStokByNomor.produk
+                        ? `${matchedStokByNomor.produk.nama} ${matchedStokByNomor.produk.varian ?? ''}`.trim()
+                        : 'Unit Siap Jual'}{' '}
+                      · Modal {formatRupiah(matchedStokByNomor.modal_unit)}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-emerald-200/70 px-2 py-0.5 text-[10px]">
+                      Siap Jual
+                    </span>
+                  </div>
+                )}
+
+                {matchedStokByNomor && matchedStokByNomor.status === 'blank' && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                    Voucher ini masih berstatus <strong>Kosong (Blank)</strong>. Aktifkan/inject dulu di{' '}
+                    <Link href="/dashboard/stok-voucher" className="underline">
+                      Stok SN
+                    </Link>{' '}
+                    atau lanjut catat aktivasi manual.
+                  </div>
                 )}
               </div>
             )}
@@ -690,7 +832,16 @@ export function KasirClient({
               {visibleVariants.length > 0 ? (
                 visibleVariants.map((p) => {
                   const isSelected = selectedProdukId === p.id;
-                  const laba = p.harga_jual - p.modal;
+                  const readyCount = readyStokByProduk.get(p.id)?.length ?? 0;
+                  const displayModal =
+                    isSelected && selectedStokUnitId && matchedStokByNomor?.produk_id === p.id
+                      ? matchedStokByNomor.modal_unit
+                      : p.modal;
+                  const displayHarga =
+                    isSelected && selectedStokUnitId && matchedStokByNomor?.produk_id === p.id
+                      ? matchedStokByNomor.harga_jual_unit ?? p.harga_jual
+                      : p.harga_jual;
+                  const laba = displayHarga - displayModal;
                   return (
                     <button
                       key={p.id}
@@ -702,21 +853,28 @@ export function KasirClient({
                           : 'border-slate-200/80 hover:border-[#0059AD]/50'
                       }`}
                     >
-                      <div>
+                      <div className="min-w-0 pr-2">
                         <p className="text-sm font-extrabold text-slate-900">
                           {p.varian ? `${p.nama} ${p.varian}` : p.nama}
                         </p>
-                        <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                          <span>⚡</span>
-                          <span>
-                            Modal {formatRupiah(p.modal)} · Laba {formatRupiah(laba)}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            <span>⚡</span>
+                            <span>
+                              Modal {formatRupiah(displayModal)} · Laba {formatRupiah(laba)}
+                            </span>
                           </span>
+                          {readyCount > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF4FB] px-2 py-0.5 text-[10px] font-extrabold text-[#0059AD]">
+                              Stok SN: {readyCount}
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         <p className="text-base font-extrabold tabular-nums text-[#0059AD]">
-                          {p.harga_jual.toLocaleString('id-ID')}
+                          {displayHarga.toLocaleString('id-ID')}
                         </p>
                         {isSelected && (
                           <span className="mt-0.5 inline-block text-[10px] font-bold text-[#0059AD]">
@@ -750,35 +908,81 @@ export function KasirClient({
 
           {/* Konfirmasi Penjualan */}
           {!isTransferBankMode && jenisForm === 'penjualan' && selectedProduk && (
-            <div className="rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
+            <div className="space-y-3 rounded-2xl border border-[#0059AD]/20 bg-white p-4 shadow-sm">
               <input type="hidden" name="harga" value={harga} />
               <input type="hidden" name="modal" value={modal} />
               <input type="hidden" name="ket" value={ket} />
 
-              {needNomorButEmpty && (
-                <p className="mb-2 text-center text-xs font-semibold text-amber-700">
+              {selectedProdukReadyUnits.length > 0 && (
+                <div className="space-y-2 rounded-xl bg-[#F8FAFC] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-slate-700">
+                      Pilih SN / IMEI Fisik ({selectedProdukReadyUnits.length} siap jual)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setScannerOpen(true)}
+                      className="rounded-lg bg-[#EEF4FB] px-2.5 py-1 text-[10px] font-extrabold text-[#0059AD] transition hover:bg-[#dce8f7]"
+                    >
+                      Scan SN
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedProdukReadyUnits.slice(0, 8).map((unit) => {
+                      const active = selectedStokUnitId === unit.id;
+                      return (
+                        <button
+                          key={unit.id}
+                          type="button"
+                          onClick={() => handlePickStokUnit(unit, selectedProduk)}
+                          className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold transition active:scale-95 ${
+                            active
+                              ? 'border-[#0059AD] bg-[#0059AD] text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-[#0059AD]'
+                          }`}
+                        >
+                          {unit.kode_sn}
+                        </button>
+                      );
+                    })}
+                    {selectedProdukReadyUnits.length > 8 && (
+                      <Link
+                        href={`/dashboard/stok-voucher?produk=${selectedProduk.id}`}
+                        className="rounded-lg border border-dashed border-[#0059AD]/40 px-2.5 py-1 text-[10px] font-bold text-[#0059AD]"
+                      >
+                        +{selectedProdukReadyUnits.length - 8} lainnya
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {needNomorButEmpty && !selectedStokUnitId && (
+                <p className="text-center text-xs font-semibold text-amber-700">
                   Isi {serviceConfig.label} terlebih dahulu sebelum mencatat transaksi.
                 </p>
               )}
 
               <button
                 type="submit"
-                disabled={isPending || needNomorButEmpty}
+                disabled={isPending || (needNomorButEmpty && !selectedStokUnitId)}
                 className="flex w-full items-center justify-between rounded-2xl bg-[#0059AD] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#004587] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 truncate pr-2">
                   {isPending && (
-                    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <svg className="h-4 w-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none">
                       <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" />
                       <path className="opacity-90" fill="currentColor" d="M12 3a9 9 0 0 1 9 9h-2.5A6.5 6.5 0 0 0 12 5.5V3Z" />
                     </svg>
                   )}
-                  {isPending
-                    ? 'Menyimpan...'
-                    : `Catat: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`}
+                  <span className="truncate">
+                    {isPending
+                      ? 'Menyimpan...'
+                      : `Catat: ${selectedProduk.nama} ${selectedProduk.varian ?? ''}`}
+                  </span>
                 </span>
-                <span className="rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
-                  {formatRupiah(selectedProduk.harga_jual)}
+                <span className="shrink-0 rounded-xl bg-[#FFC107] px-3 py-1 text-xs font-extrabold text-slate-900">
+                  {formatRupiah(Number(harga) || selectedProduk.harga_jual)}
                 </span>
               </button>
             </div>
@@ -877,9 +1081,23 @@ export function KasirClient({
                 </div>
               )}
               {receipt.nomor && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">
+                    {receipt.stokUnitId || isSerialReceiptCategory(receipt.kategori, receipt.ket)
+                      ? 'SN / IMEI'
+                      : 'Nomor Tujuan'}
+                  </span>
+                  <span className="break-all text-right font-mono font-bold text-slate-800">
+                    {receipt.nomor}
+                  </span>
+                </div>
+              )}
+              {receipt.stokUnitId && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Nomor Tujuan</span>
-                  <span className="font-bold text-slate-800">{receipt.nomor}</span>
+                  <span className="text-slate-500">Stok Fisik</span>
+                  <span className="font-bold text-emerald-700">
+                    Otomatis ditandai Terjual
+                  </span>
                 </div>
               )}
               <div className="flex justify-between border-t border-slate-200 pt-2">
@@ -929,6 +1147,16 @@ export function KasirClient({
           </div>
         </div>
       )}
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        title="Scan Barcode / IMEI"
+        subtitle="Arahkan kamera ke barcode voucher, kartu perdana, atau IMEI kotak"
+        onDetected={(code) => {
+          setNomor(code);
+        }}
+        onClose={() => setScannerOpen(false)}
+      />
     </div>
   );
 }

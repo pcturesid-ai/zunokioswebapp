@@ -88,4 +88,18 @@ export const PRODUK_STANDAR: DefaultProdukItem[] = [
   { kategori: 'Uang Digital', operator: 'Umum', nama: 'Top Up GoPay', varian: '50.000', modal: 51000, harga_jual: 53000 },
   { kategori: 'Uang Digital', operator: 'Umum', nama: 'Top Up OVO', varian: '20.000', modal: 21000, harga_jual: 23000 },
   { kategori: 'Uang Digital', operator: 'Umum', nama: 'Top Up OVO', varian: '50.000', modal: 51000, harga_jual: 53000 },
+
+  // Voucher Internet Fisik (Voucher Gosok)
+  { kategori: 'Voucher Gosok', operator: 'Axis', nama: 'Voucher Axis AIGO', varian: '2 GB 5 Hari', modal: 9500, harga_jual: 12000 },
+  { kategori: 'Voucher Gosok', operator: 'Axis', nama: 'Voucher Axis AIGO', varian: '5 GB 30 Hari', modal: 22500, harga_jual: 26000 },
+  { kategori: 'Voucher Gosok', operator: 'Tri', nama: 'Voucher Tri Happy', varian: '3 GB 30 Hari', modal: 16500, harga_jual: 20000 },
+  { kategori: 'Voucher Gosok', operator: 'Tri', nama: 'Voucher Tri Happy', varian: '6 GB 30 Hari', modal: 27000, harga_jual: 31000 },
+  { kategori: 'Voucher Gosok', operator: 'Indosat', nama: 'Voucher Indosat Freedom', varian: '3 GB 30 Hari', modal: 16000, harga_jual: 19500 },
+  { kategori: 'Voucher Gosok', operator: 'Indosat', nama: 'Voucher Indosat Freedom', varian: '6 GB 30 Hari', modal: 26000, harga_jual: 30000 },
+  { kategori: 'Voucher Gosok', operator: 'Telkomsel', nama: 'Voucher Telkomsel Fisik', varian: '3 GB 7 Hari', modal: 17000, harga_jual: 20000 },
+  { kategori: 'Voucher Gosok', operator: 'Telkomsel', nama: 'Voucher Telkomsel Fisik', varian: '7 GB 30 Hari', modal: 33000, harga_jual: 38000 },
+  { kategori: 'Voucher Gosok', operator: 'XL', nama: 'Voucher XL Xtra', varian: '4 GB 30 Hari', modal: 21500, harga_jual: 25000 },
+  { kategori: 'Voucher Gosok', operator: 'XL', nama: 'Voucher XL Xtra', varian: '8 GB 30 Hari', modal: 34000, harga_jual: 39000 },
+  { kategori: 'Voucher Gosok', operator: 'Smartfren', nama: 'Voucher Smartfren Kuota', varian: '4 GB 14 Hari', modal: 14500, harga_jual: 18000 },
+  { kategori: 'Voucher Gosok', operator: 'Smartfren', nama: 'Voucher Smartfren Kuota', varian: '10 GB 30 Hari', modal: 31000, harga_jual: 36000 },
 ];

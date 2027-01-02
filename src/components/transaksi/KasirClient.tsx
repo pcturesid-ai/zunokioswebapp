@@ -7,7 +7,8 @@ import { createTransaksiAction, type ActionResult } from '@/modules/transaksi/ac
 import {
   LAYANAN_STANDAR,
   SERIALIZED_CATEGORIES,
-  TAGIHAN_DINAMIS_CATEGORIES,
+  NOMINAL_BEBAS_EWALLET_CATEGORIES,
+  EWALLET_PROVIDERS,
   getLayananIcon,
   getServiceInputConfig,
   isSerialReceiptCategory,
@@ -131,14 +132,10 @@ export function KasirClient({
 
   const isTransferBankMode = jenisForm === 'penjualan' && kategori === 'Trf Bank';
   const isBarcodeCategory = SERIALIZED_CATEGORIES.has(kategori);
-  const isTagihanDinamisCategory =
-    jenisForm === 'penjualan' &&
-    !isTransferBankMode &&
-    TAGIHAN_DINAMIS_CATEGORIES.has(kategori);
-  const isTagihanMode =
-    jenisForm === 'penjualan' &&
-    !isTransferBankMode &&
-    (isTagihanDinamisCategory || useDynamicBill);
+  // Nominal bebas hanya untuk E-Wallet (Uang Digital) & Transfer Bank (form sendiri)
+  const isEwalletCategory =
+    jenisForm === 'penjualan' && NOMINAL_BEBAS_EWALLET_CATEGORIES.has(kategori);
+  const isTagihanMode = isEwalletCategory && useDynamicBill;
 
   const usingDefaultTarif = tarifTransferList.length === 0;
   const effectiveTarifTiers = usingDefaultTarif
@@ -940,14 +937,14 @@ export function KasirClient({
               />
             </div>
 
-            {jenisForm === 'penjualan' && !isTransferBankMode && !isTagihanDinamisCategory && (
+            {isEwalletCategory && (
               <div className="mt-2 flex items-center justify-end">
                 <button
                   type="button"
                   onClick={() => setUseDynamicBill((v) => !v)}
                   className="text-[11px] font-bold text-[#0059AD] hover:underline"
                 >
-                  {useDynamicBill ? '← Kembali ke Daftar Produk' : '+ Input Tagihan / Nominal Bebas'}
+                  {useDynamicBill ? '← Kembali ke Pilihan Nominal' : '+ Input Nominal Bebas E-Wallet'}
                 </button>
               </div>
             )}
@@ -1150,22 +1147,39 @@ export function KasirClient({
             </div>
           )}
 
-          {/* Kalkulator Tagihan PPOB Dinamis (BPJS, PDAM, PLN Pasca, Telkom, dll.) */}
+          {/* Nominal Bebas E-Wallet (DANA, OVO, GoPay, ShopeePay, LinkAja) */}
           {isTagihanMode && (
             <div className="space-y-4">
               <div className="space-y-3.5 rounded-2xl bg-white p-4 shadow-md shadow-slate-200/70">
                 <div>
                   <h2 className="text-sm font-extrabold text-slate-900">
-                    Kalkulator Tagihan {kategori}
+                    Top Up E-Wallet Nominal Bebas
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    Isi nominal tagihan asli &amp; biaya admin konter — tidak perlu simpan produk tetap.
+                    Pilih E-Wallet, isi nominal top up &amp; biaya admin konter.
                   </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {EWALLET_PROVIDERS.map((ew) => (
+                    <button
+                      key={ew}
+                      type="button"
+                      onClick={() => setTagihanNama(ew)}
+                      className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
+                        tagihanNama === ew
+                          ? 'bg-[#0059AD] text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {ew}
+                    </button>
+                  ))}
                 </div>
 
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                    Nominal Tagihan Asli (Rp)
+                    Nominal Top Up (Rp)
                   </label>
                   <input
                     type="number"
@@ -1231,14 +1245,14 @@ export function KasirClient({
 
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                    Nama / Keterangan Tagihan (Opsional)
+                    Jenis E-Wallet / Keterangan
                   </label>
                   <input
                     type="text"
                     maxLength={40}
                     value={tagihanNama}
                     onChange={(e) => setTagihanNama(e.target.value)}
-                    placeholder="Contoh: Keluarga Pak Andi / Bulan Des"
+                    placeholder="Contoh: DANA / E-Wallet lain"
                     className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs outline-none focus:border-[#0059AD]"
                   />
                 </div>
@@ -1433,15 +1447,19 @@ export function KasirClient({
                     Tambahkan di{' '}
                     <Link href="/dashboard/produk" className="font-semibold text-[#0059AD] underline">
                       Katalog Produk
-                    </Link>{' '}
-                    atau klik{' '}
-                    <button
-                      type="button"
-                      onClick={() => setUseDynamicBill(true)}
-                      className="font-semibold text-[#0059AD] underline"
-                    >
-                      Input Tagihan / Nominal Bebas
-                    </button>
+                    </Link>
+                    {isEwalletCategory ? (
+                      <>
+                        {' '}atau klik{' '}
+                        <button
+                          type="button"
+                          onClick={() => setUseDynamicBill(true)}
+                          className="font-semibold text-[#0059AD] underline"
+                        >
+                          Input Nominal Bebas E-Wallet
+                        </button>
+                      </>
+                    ) : null}
                     .
                   </p>
                 </div>

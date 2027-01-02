@@ -77,17 +77,10 @@ export const SERIALIZED_CATEGORIES = new Set([
   'Aktivasi Kartu Perdana',
 ]);
 
-export const TAGIHAN_DINAMIS_CATEGORIES = new Set([
-  'BPJS',
-  'PDAM',
-  'PLN Pascabayar',
-  'Pulsa Pascabayar',
-  'Telkom',
-  'TV Pascabayar',
-  'TV Kabel',
-  'PGN',
-  'Finance',
-]);
+/** Kategori yang boleh input Nominal Bebas di Kasir (Trf Bank punya form sendiri). */
+export const NOMINAL_BEBAS_EWALLET_CATEGORIES = new Set(['Uang Digital']);
+
+export const EWALLET_PROVIDERS = ['DANA', 'OVO', 'GoPay', 'ShopeePay', 'LinkAja'] as const;
 
 export function isSerialReceiptCategory(kategori: string, ket?: string | null): boolean {
   if (SERIALIZED_CATEGORIES.has(kategori)) return true;
